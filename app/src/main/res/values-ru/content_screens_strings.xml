@@ -3,7 +3,7 @@
     <!-- About Sheet -->
     <string name="about_app">О приложении</string>
     <string name="about_mochy_music_version">Mochy Music | %1$s</string>
-    <string name="about_app_description">Mochy Music — музыкальное приложение,\nи довольно классное.</string>
+    <string name="about_app_description">Mochy Music - музыкальное приложение,\nи довольно классное.</string>
     <string name="about_actions">Действия</string>
     <string name="about_support_me">Поддержите меня, пожалуйста :3 \u2192</string>
     <string name="about_github">Mochy Music на GitHub \u2192</string>
@@ -39,7 +39,7 @@
     <string name="update_install_permission_error">Разрешите «Установку неизвестных приложений» для mochy, затем снова нажмите «Установить здесь».</string>
     <string name="update_back_desc">Назад</string>
     <string name="update_changelog">Список изменений</string>
-    <string name="update_to_be_installed">Будет установлено —</string>
+    <string name="update_to_be_installed">Будет установлено -</string>
     <string name="update_download_failed">Ошибка скачивания</string>
     <string name="update_downloading_progress">Скачивание… %1$d%%</string>
     <string name="update_no_apk">В этом выпуске нет APK</string>

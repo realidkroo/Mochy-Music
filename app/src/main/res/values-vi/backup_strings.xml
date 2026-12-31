@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- integrations: the backup row and its page -->
+    <string name="integration_backup_name">Sao lưu</string>
+    <string name="integration_backup_desc">Giữ thư viện và số liệu của bạn an toàn trên đám mây riêng</string>
+    <string name="backup_page_subtitle">Danh sách phát, lượt thích, thống kê nghe, tổng kết, hồ sơ và cài đặt của bạn được giữ trên đám mây riêng. Bài hát không được đưa lên nên bản sao lưu vẫn nhẹ.</string>
+
+    <!-- where backups go -->
+    <string name="backup_group_where">Sao lưu đến</string>
+    <string name="backup_not_set_up">Chưa thiết lập trong bản dựng này</string>
+    <string name="backup_signed_in_as">Đăng nhập với tên %1$s</string>
+    <string name="backup_webdav_connected">Đang sao lưu đến %1$s</string>
+    <string name="backup_waiting_browser">Hoàn tất đăng nhập trong trình duyệt</string>
+    <string name="backup_finishing_sign_in">Đang đăng nhập…</string>
+    <string name="backup_no_browser">Điện thoại này không có trình duyệt để đăng nhập.</string>
+    <string name="backup_dropbox_notice">Sao lưu Dropbox vẫn đang thử nghiệm. Chỉ 500 người đầu tiên có thể kết nối, và Dropbox có thể ngừng đăng ký mới sớm hơn cho đến khi phê duyệt Mochy. Nếu Dropbox không cho bạn vào, WebDAV không có giới hạn.</string>
+    <string name="backup_disconnect">Ngắt kết nối</string>
+    <string name="backup_connected_toast">Đã kết nối. Bản sao lưu của bạn giờ chuyển tới %1$s.</string>
+
+    <!-- backing up and restoring -->
+    <string name="backup_group_backups">Bản sao lưu</string>
+    <string name="backup_now">Sao lưu ngay</string>
+    <string name="backup_last">Lần sao lưu cuối %1$s · %2$s</string>
+    <string name="backup_never">Chưa có bản sao lưu</string>
+    <string name="backup_connect_first">Hãy kết nối đám mây ở trên trước</string>
+    <string name="backup_packing">Đang đóng gói… %1$d%%</string>
+    <string name="backup_uploading">Đang tải lên… %1$d%%</string>
+    <string name="backup_downloading">Đang tải xuống… %1$d%%</string>
+    <string name="backup_unpacking">Đang giải nén… %1$d%%</string>
+    <string name="backup_restored">Đã khôi phục. Mochy đang khởi động lại…</string>
+    <string name="backup_done_toast">Đã sao lưu đến %1$s</string>
+    <string name="backup_last_failed">Bản sao lưu tự động gần nhất không thành công. %1$s</string>
+    <string name="backup_restore_title">Khôi phục bản sao lưu</string>
+
+    <!-- the schedule -->
+    <string name="backup_auto_title">Tự động sao lưu</string>
+    <string name="backup_auto_desc">Chạy nền khi có kết nối, và bỏ qua một lượt khi không có gì thay đổi</string>
+    <string name="backup_every">Tần suất</string>
+    <string name="backup_keep">Giữ trên đám mây</string>
+    <string name="backup_keep_note">Sau mỗi lần sao lưu, các bản cũ nhất của điện thoại này bị xóa để chỉ còn lại bấy nhiêu bản. Bản sao lưu của các điện thoại khác được giữ nguyên.</string>
+    <plurals name="backup_every_minutes">
+        <item quantity="one">Mỗi phút</item>
+        <item quantity="other">%d phút một lần</item>
+    </plurals>
+    <plurals name="backup_every_hours">
+        <item quantity="one">Mỗi giờ</item>
+        <item quantity="other">%d giờ một lần</item>
+    </plurals>
+    <plurals name="backup_every_days">
+        <item quantity="one">Mỗi ngày</item>
+        <item quantity="other">%d ngày một lần</item>
+    </plurals>
+    <plurals name="backup_every_weeks">
+        <item quantity="one">Mỗi tuần</item>
+        <item quantity="other">%d tuần một lần</item>
+    </plurals>
+    <plurals name="backup_keep_count">
+        <item quantity="one">%d bản sao lưu</item>
+        <item quantity="other">%d bản sao lưu</item>
+    </plurals>
+
+    <!-- the restore sheet -->
+    <string name="backup_restore_body">Chọn một bản. Thư viện, số liệu và cài đặt của bạn sẽ được thay bằng bản trong đó, rồi Mochy khởi động lại. Bài hát đã tải xuống được giữ nguyên.</string>
+    <string name="backup_restore_loading">Đang tìm trong đám mây của bạn…</string>
+    <string name="backup_restore_empty">Chưa có bản sao lưu nào ở đó.</string>
+    <string name="backup_restore_item">%1$s · %2$s</string>
+    <string name="backup_restore_this">Khôi phục và khởi động lại</string>
+    <string name="backup_try_again">Thử lại</string>
+
+    <!-- the webdav sheet -->
+    <string name="webdav_title">Kết nối máy chủ WebDAV</string>
+    <string name="webdav_body">Bản sao lưu đi vào thư mục Mochy Backups tại địa chỉ này. Mật khẩu của bạn ở lại trên điện thoại và không bao giờ nằm trong bản sao lưu.</string>
+    <string name="webdav_address">Địa chỉ máy chủ</string>
+    <string name="webdav_address_hint">https://cloud.example.com/remote.php/dav/files/you/</string>
+    <string name="webdav_username_hint">Tên đăng nhập của bạn</string>
+    <string name="webdav_password_hint">Mật khẩu của bạn, hoặc mật khẩu ứng dụng</string>
+    <string name="webdav_connect">Kết nối</string>
+    <string name="webdav_connecting">Đang kiểm tra…</string>
+
+    <!-- what went wrong -->
+    <string name="cloud_problem_offline">Không kết nối được tới đám mây. Kiểm tra kết nối và thử lại.</string>
+    <string name="cloud_problem_signed_out">Mochy không còn đăng nhập ở đó. Hãy đăng nhập lại để tiếp tục sao lưu.</string>
+    <string name="cloud_problem_wrong_login">Máy chủ từ chối tên đăng nhập hoặc mật khẩu đó.</string>
+    <string name="cloud_problem_bad_address">Địa chỉ đó không giống địa chỉ máy chủ.</string>
+    <string name="cloud_problem_not_found">Không tìm thấy thư mục đó trên máy chủ. Kiểm tra địa chỉ.</string>
+    <string name="cloud_problem_not_webdav">Địa chỉ đó không phản hồi như máy chủ WebDAV. Kiểm tra và thử lại.</string>
+    <string name="cloud_problem_full">Đám mây của bạn đã đầy. Hãy giải phóng bớt dung lượng rồi thử lại.</string>
+    <string name="cloud_problem_no_room">Không đóng gói được bản sao lưu. Hãy chắc chắn điện thoại còn dung lượng trống rồi thử lại.</string>
+    <string name="cloud_problem_busy">Đám mây đang bận một chút. Hãy thử lại sau.</string>
+    <string name="cloud_problem_denied">Bạn đã từ chối trên trang đăng nhập nên chưa có gì được kết nối.</string>
+    <string name="cloud_problem_expired">Liên kết đăng nhập đó đã hết hạn. Hãy thử đăng nhập lại.</string>
+</resources>

@@ -26,12 +26,33 @@ import com.mochyy.mochymusic.pack.PackModuleEntry
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 
+/** says why a bundled module zip was turned down, in words the app can show */
+internal fun plainBundledProblem(context: Context, reason: String): String = when {
+    reason == "File not found" -> context.getString(R.string.final_pack_bundled_not_found)
+    reason == "It's bigger than 40 MB" -> context.getString(R.string.final_pack_bundled_too_big)
+    reason == "It isn't a readable zip" -> context.getString(R.string.final_pack_bundled_not_zip)
+    reason == "It has too many files" -> context.getString(R.string.final_pack_bundled_too_many_files)
+    reason.startsWith("It has an unsafe file path: ") ->
+        context.getString(R.string.final_pack_bundled_unsafe_path, reason.removePrefix("It has an unsafe file path: "))
+    reason.startsWith("It has code or another archive inside: ") ->
+        context.getString(R.string.final_pack_bundled_code_inside, reason.removePrefix("It has code or another archive inside: "))
+    reason == "It unpacks to more than 160 MB" -> context.getString(R.string.final_pack_bundled_unpacks_too_big)
+    reason == "Its manifest.json is too big" -> context.getString(R.string.final_pack_bundled_manifest_too_big)
+    reason == "Its manifest.json isn't valid json" -> context.getString(R.string.final_pack_bundled_manifest_invalid)
+    reason == "It has no manifest.json" -> context.getString(R.string.final_pack_bundled_no_manifest)
+    reason.startsWith("It brings code of its own") -> context.getString(R.string.final_pack_bundled_brings_code)
+    reason.startsWith("It brings a server link") -> context.getString(R.string.final_pack_bundled_brings_link)
+    else -> reason
+}
+
 /** why a bundled module can't be picked right now, or null when it can */
-internal fun bundledProblem(context: Context, module: BundledModule, storeReady: Boolean, isTaken: (String?) -> Boolean): String? = when {
-    module.problem != null -> module.problem
-    isTaken(module.entry.moduleId) -> context.getString(R.string.pack_module_have_it)
-    module.entry.isStore && !storeReady -> context.getString(R.string.pack_module_store_signed_out)
-    else -> null
+internal fun bundledProblem(context: Context, module: BundledModule, storeReady: Boolean, isTaken: (String?) -> Boolean): String? {
+    module.problem?.let { return plainBundledProblem(context, it) }
+    return when {
+        isTaken(module.entry.moduleId) -> context.getString(R.string.pack_module_have_it)
+        module.entry.isStore && !storeReady -> context.getString(R.string.pack_module_store_signed_out)
+        else -> null
+    }
 }
 
 @Composable

@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -50,6 +51,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -113,6 +115,7 @@ import com.mochyy.mochymusic.ui.menu.SelectionSongMenu
 import com.mochyy.mochymusic.ui.menu.SongMenu
 import com.mochyy.mochymusic.ui.screens.library.ImportSourceIcon
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.SquircleShape
+import com.mochyy.mochymusic.ui.utils.AppMotion
 import com.mochyy.mochymusic.ui.utils.backToMain
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.makeTimeString
@@ -146,12 +149,12 @@ fun AutoPlaylistScreen(
         "uploaded" -> stringResource(R.string.uploaded_playlist)
         "downloaded" -> stringResource(R.string.offline)
         "local" -> stringResource(R.string.library_tab_local)
-        "local_liked" -> "Local liked songs"
-        "cached" -> "Cached"
-        "cached_liked" -> "Cached liked songs"
+        "local_liked" -> stringResource(R.string.ui_local_liked_songs)
+        "cached" -> stringResource(R.string.cached)
+        "cached_liked" -> stringResource(R.string.ui_cached_liked_songs)
         "downloaded_liked" -> stringResource(R.string.lib_downloaded_liked)
-        "songs" -> "All Songs"
-        "recently_added" -> "Recently Added"
+        "songs" -> stringResource(R.string.lib_all_songs_title)
+        "recently_added" -> stringResource(R.string.ui_recently_added)
         else -> viewModel.playlist
     }
 
@@ -278,8 +281,7 @@ fun AutoPlaylistScreen(
         } else {
             value = withContext(Dispatchers.Default) {
                 fun matches(song: Song) =
-                    song.song.title.contains(queryText, true) ||
-                        song.artists.any { it.name.contains(queryText, true) }
+                    song.matchesMetadata(queryText)
                 val matchedSongs = currentSongs.filter(::matches)
                 val matchedSections = if (currentSections.isEmpty()) {
                     emptyList()
@@ -315,6 +317,10 @@ fun AutoPlaylistScreen(
     }
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val pullRefreshState = rememberPullToRefreshState()
+    val refreshThreshold = with(LocalDensity.current) { PullToRefreshDefaults.PositionalThreshold.toPx() }
+    val refreshPull = remember(pullRefreshState, refreshThreshold) {
+        { pullRefreshState.distanceFraction * refreshThreshold }
+    }
     val canRefresh = playlistType == PlaylistType.LIKE || playlistType == PlaylistType.UPLOADED
     val coverUrl = content?.coverUrl
 
@@ -358,6 +364,7 @@ fun AutoPlaylistScreen(
         coverUrl = coverUrl,
         cover = likedCoverSlot,
         coverThemeColor = likedThemeColor,
+        refreshPull = if (canRefresh && AppMotion.edgeBounce) refreshPull else null,
         lazyListState = state,
         onBackClick = { navController.navigateUp() },
         onBackLongClick = { navController.backToMain() },
@@ -378,24 +385,7 @@ fun AutoPlaylistScreen(
                     onDownload = {
                         when (downloadState) {
                             Download.STATE_COMPLETED -> showRemoveDownloadDialog = true
-                            Download.STATE_DOWNLOADING -> {
-                                // cancel stops what's still downloading and leaves songs that already finished on the phone
-                                val finished = downloadUtil.downloads.value
-                                current.filterNot { finished[it.song.id]?.state == Download.STATE_COMPLETED }.forEach { song ->
-                                    DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, song.song.id, false)
-                                }
-                            }
-                            else -> {
-                                // imported files have no YouTube id to download from
-                                current.filterNot { it.song.isLocal }.forEach { song ->
-                                    val downloadRequest = DownloadRequest
-                                        .Builder(song.song.id, song.song.id.toUri())
-                                        .setCustomCacheKey(song.song.id)
-                                        .setData(song.song.title.toByteArray())
-                                        .build()
-                                    DownloadService.sendAddDownload(context, ExoDownloadService::class.java, downloadRequest, false)
-                                }
-                            }
+                            else -> toggleSongsDownload(downloadUtil, current, downloadState)
                         }
                     },
                     onDismiss = { menuState.dismiss() },
@@ -507,7 +497,7 @@ fun AutoPlaylistScreen(
                                 label = { type ->
                                     when (type) {
                                         LikedSongSortType.CREATE_DATE -> stringResource(R.string.sort_by_create_date)
-                                        LikedSongSortType.IMPORT_ORDER -> "Import order"
+                                        LikedSongSortType.IMPORT_ORDER -> stringResource(R.string.ui_import_order)
                                         LikedSongSortType.NAME -> stringResource(R.string.sort_by_name)
                                         LikedSongSortType.ARTIST -> stringResource(R.string.sort_by_artist)
                                         LikedSongSortType.PLAY_TIME -> stringResource(R.string.sort_by_play_time)
@@ -683,7 +673,7 @@ private fun LikedSourceSeparator(source: ImportSource?, modifier: Modifier = Mod
         }
         Spacer(Modifier.width(6.dp))
         Text(
-            text = source?.label?.replaceFirstChar { it.uppercase() } ?: "Mochy",
+            text = source?.label?.replaceFirstChar { it.uppercase() } ?: stringResource(R.string.app_name),
             style = PlaylistStatsStyle,
             color = Color.White.copy(alpha = 0.62f),
             maxLines = 1,

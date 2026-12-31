@@ -7,7 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +52,9 @@ import com.mochyy.mochymusic.social.PeopleKind
 import com.mochyy.mochymusic.social.SocialAccount
 import com.mochyy.mochymusic.social.SocialProblem
 import com.mochyy.mochymusic.ui.component.LocalMenuState
+import com.mochyy.mochymusic.ui.component.showPasteTokenSheet
 import com.mochyy.mochymusic.ui.component.TopToaster
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabBackButton
 import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
 import com.mochyy.mochymusic.ui.screens.profile.reveal
@@ -194,11 +195,21 @@ private fun SocialsLanding(
                         modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
                     )
                 } else {
-                    DiscordCard(
-                        connecting = account is SocialAccount.Connecting,
-                        onClick = ::signIn,
-                        modifier = morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier,
-                    )
+                    Column(morphState?.let { Modifier.reveal(it, row = 2) } ?: Modifier) {
+                        DiscordCard(
+                            connecting = account is SocialAccount.Connecting,
+                            onClick = ::signIn,
+                        )
+                        // for a phone that didn't come back from discord's page, the code it shows goes in here
+                        if (account !is SocialAccount.Connecting) {
+                            Spacer(Modifier.height(10.dp))
+                            SocialPill(
+                                text = stringResource(R.string.paste_token_title),
+                                icon = null,
+                                onClick = { menuState.showPasteTokenSheet { code -> viewModel.pasteCode(code) } },
+                            )
+                        }
+                    }
                 }
                 val liveRoom = activeRoom
                 if (liveRoom != null || onListenTogether != null) {

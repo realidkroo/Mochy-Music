@@ -64,7 +64,7 @@ object DownloadNotificationManager {
         val file = java.io.File(filePath)
         if (!com.mochyy.mochymusic.core.updater.ApkVerifier.verifyUpdateApk(appContext, file)) {
             runCatching { file.delete() }
-            showDownloadFailed(version, "Update APK signature verification failed")
+            showDownloadFailed(version, appContext.getString(R.string.s3_update_apk_signature_failed))
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {

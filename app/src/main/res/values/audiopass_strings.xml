@@ -96,8 +96,8 @@
     <string name="audiopass_now_untouched">Untouched to %1$s · %2$s kHz · %3$s-bit. The song itself was compressed before it got here.</string>
     <string name="audiopass_now_inexact">Reaching %1$s unchanged, but this song\'s samples were already rounded before Mochy got them.</string>
     <string name="audiopass_now_converted">Exclusive to %1$s · %2$s → %3$s kHz · %4$s-bit. The DAC can\'t take the song\'s own rate, so Mochy\'s own filter converts it.</string>
-    <string name="audiopass_now_turned_down">Straight to %1$s · %2$s kHz · %3$s-bit, with Mochy turning the volume down. Turn it all the way up for bit-perfect.</string>
-    <string name="audiopass_now_scaled">Exclusive to %1$s · %2$s kHz · %3$s-bit, but with the phone\'s volume below full, Android may scale the samples. For bit-perfect, turn your amp down, then the phone all the way up.</string>
+    <string name="audiopass_now_turned_down">Straight to %1$s · %2$s kHz · %3$s-bit, with Mochy turning the volume down.</string>
+    <string name="audiopass_now_scaled">Exclusive to %1$s · %2$s kHz · %3$s-bit, but with the phone\'s volume below full, Android may scale the samples.</string>
     <string name="audiopass_now_waiting">Its Ready rn. The next song it can take -> straight intto the dac.</string>
     <string name="audiopass_now_fell">A %1$s kHz %2$s-bit song couldn\'t open the DAC this way, so it plays the normal way.</string>
     <string name="audiopass_usb_title">Direct USB</string>
@@ -112,7 +112,7 @@
     <string name="audiopass_every_rate">Every rate, even ones the DAC doesn\'t list</string>
     <string name="audiopass_every_rate_desc">Sends a song at its own rate even when the DAC says it can\'t play it. Some DACs play it perfectly; others crackle. Try it, and turn it back off if a rate sounds worse.</string>
     <string name="audiopass_dac_volume">DAC volume</string>
-    <string name="audiopass_dac_volume_desc">Set on the DAC itself, so the music isn\'t scaled. The volume keys move it too.</string>
+    <string name="audiopass_dac_volume_desc">The volume keys adjust this level. Mochy applies software volume on fixed outputs.</string>
     <string name="audiopass_value_db">%1$s dB</string>
     <string name="audiopass_blocker_lossy_direct">Lossy songs go to the DAC untouched too. They were only compressed before they got here.</string>
     <string name="audiopass_blockers_restore">Turn these back on</string>
@@ -138,4 +138,5 @@
     <string name="audiopass_offer_title">A few things are in the way</string>
     <string name="audiopass_offer_body">Passthrough only takes songs while nothing changes the sound. These are on right now:</string>
     <string name="audiopass_offer_keep">Keep them on</string>
+    <string name="audiopass_volume_failed">Playback stopped. Could not verify USB volume. Disconnect the DAC or turn off USB passthrough before resuming.</string>
 </resources>

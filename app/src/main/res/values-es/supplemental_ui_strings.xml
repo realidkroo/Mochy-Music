@@ -25,7 +25,7 @@
     <string name="supplemental_update_no_apk">No hay APK en esta versión</string>
     <string name="supplemental_install_here">Instalar aquí</string>
     <string name="supplemental_update_open_web">Abrir la web</string>
-    <string name="supplemental_update_snooze">recordarme en 24 horas</string>
+    <string name="supplemental_update_snooze">No, gracias. Recuérdamelo en 24 horas</string>
     <string name="supplemental_install_permission">Permite \"Instalar aplicaciones desconocidas\" para Mochy.</string>
     <string name="supplemental_featured_playlist">Lista destacada</string>
     <string name="supplemental_featured_songs">Canciones destacadas</string>
@@ -39,11 +39,11 @@
     </plurals>
     <string name="supplemental_artist_top_songs">Canciones principales de %1$s</string>
     <string name="supplemental_artist_category">%1$s %2$s</string>
-    <string name="supplemental_kind_songs">canciones</string>
-    <string name="supplemental_kind_albums">álbumes</string>
-    <string name="supplemental_kind_videos">videos</string>
-    <string name="supplemental_kind_playlists">listas de reproducción</string>
-    <string name="supplemental_kind_artists">artistas</string>
+    <string name="supplemental_kind_songs">Canciones</string>
+    <string name="supplemental_kind_albums">Álbumes</string>
+    <string name="supplemental_kind_videos">Videos</string>
+    <string name="supplemental_kind_playlists">Listas de reproducción</string>
+    <string name="supplemental_kind_artists">Artistas</string>
     <string name="supplemental_count_songs">%1$s canciones</string>
     <string name="supplemental_count_albums">%1$s álbumes</string>
     <string name="supplemental_count_videos">%1$s videos</string>

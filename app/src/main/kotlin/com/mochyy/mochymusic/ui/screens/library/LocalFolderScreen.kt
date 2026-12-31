@@ -103,8 +103,7 @@ fun LocalFolderScreen(
         } else {
             withContext(Dispatchers.Default) {
                 songs.filter { song ->
-                    song.song.title.contains(needle, ignoreCase = true) ||
-                        song.artists.any { it.name.contains(needle, ignoreCase = true) }
+                    song.matchesMetadata(needle)
                 }
             }
         }

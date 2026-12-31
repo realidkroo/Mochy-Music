@@ -332,7 +332,7 @@ class NavidromeModule : SourceModule, ServiceIntegrationModule, ModuleFields {
             return ResolveResult.NotFound("Not found on Navidrome")
         }
         val confidence = TrackMatcher.score(track, matched.toCatalogTrack()).coerceAtLeast(0.75f)
-        report(DiagnosticStep("Search", true, "${matched.title} — ${matched.artist} (${(confidence * 100).toInt()}%)"))
+        report(DiagnosticStep("Search", true, "${matched.title} - ${matched.artist} (${(confidence * 100).toInt()}%)"))
 
         val qualityPick = picks[ChoiceQuality] ?: OptionRaw
         val streamParams = mutableMapOf("id" to matched.id)

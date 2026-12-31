@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.importer
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -26,7 +28,7 @@ internal object SoundCloudLink {
     @Volatile private var clientId: String? = null
 
     suspend fun fetch(url: String): ParsedImport {
-        val match = SET_REGEX.find(url) ?: throw LinkImportException("Paste a SoundCloud playlist or album link.")
+        val match = SET_REGEX.find(url) ?: throw LinkImportException(App.string(R.string.s3_link_paste_soundcloud))
         val user = match.groupValues[1]
         val set = match.groupValues[2]
         val secret = match.groupValues[3].takeIf { it.isNotBlank() }
@@ -35,13 +37,13 @@ internal object SoundCloudLink {
             if (secret != null) append("/$secret")
         }
         val playlist = api("$API/resolve?url=${URLEncoder.encode(page, "UTF-8")}") as? JsonObject
-            ?: throw LinkImportException("SoundCloud sent something we couldn't read.")
+            ?: throw LinkImportException(App.string(R.string.s3_link_soundcloud_unreadable))
 
-        val name = playlist.string("title") ?: "SoundCloud playlist"
+        val name = playlist.string("title") ?: App.string(R.string.s3_link_soundcloud_playlist_name)
         val entries = playlist["tracks"].array()
         val isAlbum = (playlist["is_album"] as? JsonPrimitive)?.booleanOrNull == true
         val tracks = readTracks(entries, album = if (isAlbum) name else null)
-        if (tracks.isEmpty()) throw LinkImportException("That SoundCloud playlist has no songs we can read.")
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_soundcloud_no_songs))
 
         val cover = (playlist.string("artwork_url") ?: entries.firstNotNullOfOrNull { it.obj()?.string("artwork_url") })
             ?.replace("-large.", "-t500x500.")
@@ -102,12 +104,12 @@ internal object SoundCloudLink {
             when (response.status.value) {
                 in 200..299 -> return LinkImporter.json.parseToJsonElement(response.bodyAsText())
                 401, 403 -> if (attempt == 0) clientId = null
-                404 -> throw LinkImportException("That SoundCloud playlist is private or doesn't exist.")
-                429 -> throw LinkImportException("SoundCloud is rate-limiting us. Try again in a minute.")
-                else -> throw LinkImportException("SoundCloud answered with an error (${response.status.value}).")
+                404 -> throw LinkImportException(App.string(R.string.s3_link_soundcloud_private))
+                429 -> throw LinkImportException(App.string(R.string.s3_link_soundcloud_rate_limited))
+                else -> throw LinkImportException(App.string(R.string.s3_link_soundcloud_error, response.status.value))
             }
         }
-        throw LinkImportException("SoundCloud didn't let us in. Try again in a bit.")
+        throw LinkImportException(App.string(R.string.s3_link_soundcloud_denied))
     }
 
     private suspend fun readClientId(): String {
@@ -125,6 +127,6 @@ internal object SoundCloudLink {
                 return it
             }
         }
-        throw LinkImportException("SoundCloud changed its page, so we can't read links from it right now.")
+        throw LinkImportException(App.string(R.string.s3_link_soundcloud_page_changed))
     }
 }

@@ -123,7 +123,11 @@ private fun ModuleUpdatesContent(browser: ModuleBrowserViewModel, modules: Modul
         if (runningAll || waiting.isEmpty()) return
         runningAll = true
         scope.launch {
-            val failed = waiting.count { linkProblem(context, modules.update(it.id)) != null }
+            val failed = waiting.count {
+                val result = modules.update(it.id)
+                if (result is com.mochyy.mochymusic.modules.ModuleRegistry.LinkCheck.Ready && result.needsReview) true
+                else linkProblem(context, result) != null
+            }
             runningAll = false
             val message = if (failed == 0) R.string.module_updates_done else R.string.module_updates_some_failed
             Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
@@ -161,7 +165,7 @@ private fun ModuleUpdatesContent(browser: ModuleBrowserViewModel, modules: Modul
                         val entry = update.entry
                         when {
                             post != null -> updateFromStore(post)
-                            entry != null -> scope.launch { context.updateModule(modules, entry) }
+                            entry != null -> scope.launch { context.updateModule(modules, entry, overlay) }
                         }
                     },
                 )

@@ -79,6 +79,7 @@ import com.mochyy.mochymusic.ui.menu.SongMenu
 import com.mochyy.mochymusic.ui.screens.settings.figureSp
 import com.mochyy.mochymusic.ui.screens.setup.onboarding.idCardName
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
@@ -102,7 +103,8 @@ internal val ProfileTagStyle = TextStyle(
     color = Color(0xFFB5B5B5),
 )
 
-internal fun profileTag(cardNumber: String) = "PROFILE USR#$cardNumber"
+@Composable
+internal fun profileTag(cardNumber: String) = stringResource(R.string.profile_tag, cardNumber)
 
 private val NameTagGap = 10.dp
 private val PillGrey = Color(0xFF2E2E2E)
@@ -443,7 +445,7 @@ private fun PlaylistsSection(state: ProfileMorphState, viewModel: UserProfileVie
     val likedCount by viewModel.likedCount.collectAsState()
     // Liked always comes first, with its own cover; null stands for it in the row
     val entries = remember(playlists) { playlists?.let { listOf<Playlist?>(null) + it } }
-    val shape = RoundedCornerShape(HomeCardCornerRadius)
+    val shape = ExactCornerShape(HomeCardCornerRadius)
 
     ProfileSection(
         title = stringResource(R.string.profile_your_playlists),

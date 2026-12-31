@@ -15,6 +15,7 @@ class ModuleCategoryTest {
         assertEquals(ModuleCategory.AudioFx, ModuleCategory.parse("audio-fx"))
         assertEquals(ModuleCategory.Minigames, ModuleCategory.parse("game"))
         assertEquals(ModuleCategory.Integrations, ModuleCategory.parse("integration"))
+        assertEquals(ModuleCategory.Special, ModuleCategory.parse("Seasonal"))
         assertNull(ModuleCategory.parse("something else"))
         assertNull(ModuleCategory.parse(null))
     }

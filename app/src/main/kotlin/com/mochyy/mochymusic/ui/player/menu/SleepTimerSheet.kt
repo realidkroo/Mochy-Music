@@ -8,7 +8,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,6 +62,7 @@ import com.mochyy.mochymusic.playback.SleepTimer
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.SheetIcon
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
 import kotlinx.coroutines.delay
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
@@ -281,7 +282,7 @@ private fun ClockColon(pulsing: Boolean) {
         val pulse = rememberInfiniteTransition(label = "sleepColon").animateFloat(
             initialValue = 1f,
             targetValue = 0.25f,
-            animationSpec = infiniteRepeatable(tween(500, easing = LinearEasing), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(loopTween(500, easing = LinearEasing), RepeatMode.Reverse),
             label = "sleepColonAlpha",
         )
         ColonText(Modifier.graphicsLayer { alpha = pulse.value })

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="streaming_share_tile">App de streaming</string>
+    <string name="streaming_share_tile_hint">Spotify, Apple Music y más</string>
+    <string name="streaming_share_title">Compartir en app de streaming</string>
+    <string name="streaming_share_subtitle">Busca esta canción en otro servicio de música</string>
+    <string name="streaming_share_local_file">Los enlaces de streaming no están disponibles para archivos locales. Elige una canción con fuente en línea.</string>
+    <string name="streaming_share_finding">Buscando esta canción…</string>
+    <string name="streaming_share_copy">Copiar enlace</string>
+    <string name="streaming_share_open">Abrir</string>
+    <string name="streaming_share_share">Compartir</string>
+    <string name="streaming_share_chooser">Compartir enlace</string>
+    <string name="streaming_share_another">Elegir otro servicio</string>
+    <string name="streaming_share_try_again">Reintentar</string>
+    <string name="streaming_share_copied">Enlace de %1$s copiado</string>
+    <string name="streaming_share_found_by">Encontrado por %1$s</string>
+    <string name="streaming_share_approximate">Aproximado: abre una búsqueda en %1$s, no la canción exacta</string>
+    <string name="streaming_share_no_resolver">No hay ningún resolvedor de enlaces activado. Activa uno en Ajustes, en Compartir en apps de streaming.</string>
+    <string name="streaming_share_offline">No se puede conectar con los resolvedores de enlaces. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="streaming_share_not_found">No se encontró esta canción en %1$s.</string>
+    <string name="settings_share_streaming_title">Compartir en apps de streaming</string>
+    <string name="settings_share_streaming_desc">Agrega una fila al menú de compartir. Envía el enlace de la canción a los resolvedores que elijas abajo.</string>
+    <string name="settings_link_resolvers_title">Resolvedores de enlaces</string>
+    <string name="settings_link_resolvers_desc">%1$d de %2$d activados, se prueban de arriba hacia abajo</string>
+    <string name="link_resolvers_sheet_title">Resolvedores de enlaces</string>
+    <string name="link_resolvers_sheet_hint">Se prueban de arriba hacia abajo hasta que uno encuentre la canción. Mantén presionado y arrastra para reordenar.</string>
+    <string name="link_resolvers_add">Agregar resolvedor</string>
+    <string name="link_resolvers_restore">Restaurar predeterminados</string>
+    <string name="link_resolvers_done">Listo</string>
+    <string name="link_resolvers_remove">Quitar</string>
+    <string name="link_resolvers_test">Probar</string>
+    <string name="link_resolvers_testing">Probando…</string>
+    <string name="link_resolvers_works">Funciona</string>
+    <string name="link_resolvers_failed">Falló, prueba de nuevo</string>
+    <string name="link_resolvers_kurl_public">Instancia pública de Kurl</string>
+    <string name="link_resolvers_self_host">Aloja tu propio Kurl (GitHub)</string>
+    <string name="link_resolvers_custom_title">Resolvedor compatible con Kurl</string>
+    <string name="link_resolvers_custom_endpoint">Dirección, por ejemplo https://kurl.example.workers.dev</string>
+</resources>

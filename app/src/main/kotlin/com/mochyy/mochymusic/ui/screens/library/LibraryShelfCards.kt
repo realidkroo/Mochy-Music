@@ -35,10 +35,7 @@ class ShelfTabData(
     val albums: List<ShelfAlbum>,
     val artists: List<Artist>,
     val playlists: List<Playlist>,
-) {
-    /** The files imported from the phone, as opposed to downloads. Only the Local tab has any. */
-    val files: List<Song> = songs.filter { it.song.isLocal }
-}
+)
 
 // null until the shelf's songs have been read once so the tab waits a moment instead of flashing its empty state, collected with the lifecycle since watching the cache means looking at it every couple of seconds which has no business going on in the background
 @Composable

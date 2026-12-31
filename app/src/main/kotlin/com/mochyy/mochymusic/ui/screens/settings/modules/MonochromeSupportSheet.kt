@@ -77,6 +77,7 @@ fun MonochromeSupportPrompt(playerOpen: () -> Boolean) {
         showing = true
     }
     if (showing) MonochromeSupportSheet(onDismiss = { showing = false })
+    ProviderSupportPrompt(open || showing || due || asked)
 }
 
 @Composable

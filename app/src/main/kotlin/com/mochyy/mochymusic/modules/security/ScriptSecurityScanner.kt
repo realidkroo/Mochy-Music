@@ -1,5 +1,7 @@
 package com.mochyy.mochymusic.modules.security
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipInputStream
@@ -32,12 +34,15 @@ data class ScriptScanResult(
 // scans script zips, raw js, and links before they ever reach quickjs
 internal object ScriptSecurityScanner {
 
+    private fun detail(id: Int, fallback: String): String =
+        runCatching { App.string(id) }.getOrDefault(fallback)
+
     fun scanBytes(fileName: String, bytes: ByteArray): ScriptScanResult {
         if (bytes.size > MaxZipBytes) {
             return ScriptScanResult(
                 ScriptVerdict.Blocked,
                 emptyList(),
-                listOf(ScriptFinding(FindingKind.ZipUnsafe, true, fileName, "file exceeds 25 MB limit")),
+                listOf(ScriptFinding(FindingKind.ZipUnsafe, true, fileName, detail(R.string.s3_scan_file_limit, "file exceeds 25 MB limit"))),
             )
         }
         return if (looksLikeZip(bytes)) scanZip(fileName, bytes) else scanSingleScript(fileName, bytes)
@@ -49,15 +54,15 @@ internal object ScriptSecurityScanner {
             return ScriptScanResult(
                 ScriptVerdict.Blocked,
                 listOf(link),
-                listOf(ScriptFinding(FindingKind.LocalNetwork, true, link, "points to localhost, local network, or blocked host")),
+                listOf(ScriptFinding(FindingKind.LocalNetwork, true, link, detail(R.string.s3_scan_local_host, "points to localhost, local network, or blocked host"))),
             )
         }
         val findings = mutableListOf<ScriptFinding>()
         if (link.startsWith("http://", ignoreCase = true)) {
-            findings += ScriptFinding(FindingKind.PlainHttp, false, link, "uses unencrypted http://")
+            findings += ScriptFinding(FindingKind.PlainHttp, false, link, detail(R.string.s3_scan_plain_http, "uses unencrypted http://"))
         }
         if (SecretGuard.containsSecret(link)) {
-            findings += ScriptFinding(FindingKind.SecretAccess, true, link, "carries a Mochy secret")
+            findings += ScriptFinding(FindingKind.SecretAccess, true, link, detail(R.string.s3_scan_secret, "carries a Mochy secret"))
         }
         return resultOf(listOf(link.substringAfter("://").take(60)), findings)
     }
@@ -74,20 +79,20 @@ internal object ScriptSecurityScanner {
                     val entry = zip.nextEntry ?: break
                     entries++
                     if (entries > MaxEntries) {
-                        findings += ScriptFinding(FindingKind.ZipUnsafe, true, zipName, "zip has way too many entries")
+                        findings += ScriptFinding(FindingKind.ZipUnsafe, true, zipName, detail(R.string.s3_scan_zip_entries, "zip has way too many entries"))
                         break
                     }
                     val name = entry.name.trimStart('/')
                     if (entry.isDirectory || name.startsWith("__MACOSX/")) continue
                     // check traversal BEFORE skipping dotfiles, since ".." starts with "."
                     if ('\\' in name || '\u0000' in name || name.split('/').any { it == ".." }) {
-                        findings += ScriptFinding(FindingKind.ZipUnsafe, true, name, "path traversal inside zip")
+                        findings += ScriptFinding(FindingKind.ZipUnsafe, true, name, detail(R.string.s3_scan_zip_traversal, "path traversal inside zip"))
                         continue
                     }
                     if (name.split('/').any { it.startsWith(".") }) continue
                     val content = readEntryCapped(zip, minOf(MaxEntryBytes, MaxTotalUncompressed - totalUncompressed))
                     if (content == null) {
-                        findings += ScriptFinding(FindingKind.ZipUnsafe, true, name, "zip entry is suspiciously huge")
+                        findings += ScriptFinding(FindingKind.ZipUnsafe, true, name, detail(R.string.s3_scan_zip_huge_entry, "zip entry is suspiciously huge"))
                         break
                     }
                     totalUncompressed += content.size
@@ -101,7 +106,7 @@ internal object ScriptSecurityScanner {
                 }
             }
         }.onFailure {
-            findings += ScriptFinding(FindingKind.ZipUnsafe, true, zipName, "corrupted zip archive")
+            findings += ScriptFinding(FindingKind.ZipUnsafe, true, zipName, detail(R.string.s3_scan_zip_corrupt, "corrupted zip archive"))
         }
 
         return resultOf(scripts.distinct().take(20), findings)
@@ -116,41 +121,41 @@ internal object ScriptSecurityScanner {
     private fun inspectSource(file: String, source: String, findings: MutableList<ScriptFinding>) {
         for ((pattern, label) in BlockedSecretRules) {
             if (pattern.containsMatchIn(source)) {
-                findings += ScriptFinding(FindingKind.SecretAccess, true, file, label)
+                findings += ScriptFinding(FindingKind.SecretAccess, true, file, detail(label.first, label.second))
             }
         }
         for ((pattern, label) in BlockedLocalRules) {
             if (pattern.containsMatchIn(source)) {
-                findings += ScriptFinding(FindingKind.LocalNetwork, true, file, label)
+                findings += ScriptFinding(FindingKind.LocalNetwork, true, file, detail(label.first, label.second))
             }
         }
         for ((pattern, label) in BlockedEscapeRules) {
             if (pattern.containsMatchIn(source)) {
-                findings += ScriptFinding(FindingKind.CodeEscape, true, file, label)
+                findings += ScriptFinding(FindingKind.CodeEscape, true, file, detail(label.first, label.second))
             }
         }
         for ((pattern, label) in WarnEvalRules) {
             if (pattern.containsMatchIn(source)) {
-                findings += ScriptFinding(FindingKind.DynamicEval, false, file, label)
+                findings += ScriptFinding(FindingKind.DynamicEval, false, file, detail(label.first, label.second))
             }
         }
         if (ObfuscationHex.findAll(source).take(25).count() >= 25 || ObfuscationFromCharCode.containsMatchIn(source)) {
-            findings += ScriptFinding(FindingKind.Obfuscated, false, file, "heavily obfuscated strings")
+            findings += ScriptFinding(FindingKind.Obfuscated, false, file, detail(R.string.s3_scan_obfuscated, "heavily obfuscated strings"))
         }
         if (PlainHttpUrl.containsMatchIn(source)) {
-            findings += ScriptFinding(FindingKind.PlainHttp, false, file, "talks to plain http:// URLs")
+            findings += ScriptFinding(FindingKind.PlainHttp, false, file, detail(R.string.s3_scan_plain_urls, "talks to plain http:// URLs"))
         }
     }
 
     private fun inspectManifestJson(file: String, json: String, findings: MutableList<ScriptFinding>) {
         for ((pattern, label) in BlockedLocalRules) {
             if (pattern.containsMatchIn(json)) {
-                findings += ScriptFinding(FindingKind.LocalNetwork, true, file, label)
+                findings += ScriptFinding(FindingKind.LocalNetwork, true, file, detail(label.first, label.second))
             }
         }
         for ((pattern, label) in BlockedSecretRules) {
             if (pattern.containsMatchIn(json)) {
-                findings += ScriptFinding(FindingKind.SecretAccess, true, file, label)
+                findings += ScriptFinding(FindingKind.SecretAccess, true, file, detail(label.first, label.second))
             }
         }
     }
@@ -190,25 +195,33 @@ internal object ScriptSecurityScanner {
 
     // stuff a legit music script has zero damn business touching
     private val BlockedSecretRules = listOf(
-        Regex("""innerTubeCookie|SAPISID|PAPISID|__Secure-3PSID""", RegexOption.IGNORE_CASE) to "references YouTube login cookies",
-        Regex("""cloud_backup_account|\.vault_k|mochy_secrets|SecretVault|SecretPreferences""", RegexOption.IGNORE_CASE) to "targets Mochy secret storage",
-        Regex("""webdav[_-]?(pass|pwd|password|user|auth)|proxyPassword|discordAccessToken|discordRefreshToken""", RegexOption.IGNORE_CASE) to "targets saved account passwords/tokens",
-        Regex("""settings\.preferences_pb|/data/data/|/data/user/|shared_prefs|no_backup""", RegexOption.IGNORE_CASE) to "probes private app files",
-        Regex("""(mochy-module-feed\.mochyy\.workers\.dev|feed\.mochy\.fun)""", RegexOption.IGNORE_CASE) to "targets Mochy's own module store API",
+        Regex("""innerTubeCookie|SAPISID|PAPISID|__Secure-3PSID""", RegexOption.IGNORE_CASE) to
+            (R.string.s3_scan_rule_yt_cookies to "references YouTube login cookies"),
+        Regex("""cloud_backup_account|\.vault_k|mochy_secrets|SecretVault|SecretPreferences""", RegexOption.IGNORE_CASE) to
+            (R.string.s3_scan_rule_secret_vault to "targets Mochy secret storage"),
+        Regex("""webdav[_-]?(pass|pwd|password|user|auth)|proxyPassword|discordAccessToken|discordRefreshToken""", RegexOption.IGNORE_CASE) to
+            (R.string.s3_scan_rule_saved_tokens to "targets saved account passwords/tokens"),
+        Regex("""settings\.preferences_pb|/data/data/|/data/user/|shared_prefs|no_backup""", RegexOption.IGNORE_CASE) to
+            (R.string.s3_scan_rule_private_files to "probes private app files"),
+        Regex("""(mochy-module-feed\.mochyy\.workers\.dev|feed\.mochy\.fun)""", RegexOption.IGNORE_CASE) to
+            (R.string.s3_scan_rule_store_api to "targets Mochy's own module store API"),
     )
 
     private val BlockedLocalRules = listOf(
-        Regex("""\bfile://|\bcontent://""", RegexOption.IGNORE_CASE) to "uses local file:// or content:// URIs",
-        Regex("""https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1]|169\.254\.169\.254)\b""", RegexOption.IGNORE_CASE) to "probes localhost or local metadata",
+        Regex("""\bfile://|\bcontent://""", RegexOption.IGNORE_CASE) to
+            (R.string.s3_scan_rule_local_uri to "uses local file:// or content:// URIs"),
+        Regex("""https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1]|169\.254\.169\.254)\b""", RegexOption.IGNORE_CASE) to
+            (R.string.s3_scan_rule_local_meta to "probes localhost or local metadata"),
     )
 
     private val BlockedEscapeRules = listOf(
-        Regex("""Runtime\.getRuntime|ProcessBuilder|DexClassLoader|PathClassLoader|CookieManager|java\.lang\.Runtime""") to "tries to touch Android/JVM internals",
+        Regex("""Runtime\.getRuntime|ProcessBuilder|DexClassLoader|PathClassLoader|CookieManager|java\.lang\.Runtime""") to
+            (R.string.s3_scan_rule_jvm to "tries to touch Android/JVM internals"),
     )
 
     private val WarnEvalRules = listOf(
-        Regex("""\beval\s*\(""") to "runs dynamic eval()",
-        Regex("""\bnew\s+Function\s*\(""") to "builds code dynamically with Function()",
+        Regex("""\beval\s*\(""") to (R.string.s3_scan_rule_eval to "runs dynamic eval()"),
+        Regex("""\bnew\s+Function\s*\(""") to (R.string.s3_scan_rule_function to "builds code dynamically with Function()"),
     )
 
     private val ObfuscationHex = Regex("""\\x[0-9a-fA-F]{2}""")

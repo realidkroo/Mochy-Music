@@ -75,6 +75,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 import com.mochyy.mochymusic.ui.utils.AppMotion
 
@@ -455,9 +456,9 @@ private fun TickerLine(
     val viewport = remember { mutableFloatStateOf(0f) }
     val scroll = remember(entry) { mutableFloatStateOf(0f) }
 
-    val playingState = LocalPlayerConnection.current?.isPlaying?.collectAsState()
+    val playingState = LocalPlayerConnection.current?.isEffectivelyPlaying?.collectAsState()
     // the sideways slide follows the sweep for a word synced line and the clock for a lien synced one, critically damped so a sweep that jumps still glides
-    LaunchedEffect(entry, karaoke) {
+    LaunchedEffect(entry, karaoke, positionProvider, lineEndMs) {
         var value = 0f
         var velocity = 0f
         var lastMs = -1L
@@ -493,9 +494,15 @@ private fun TickerLine(
                 morph.cardLyricScroll = value
             }
             // rest when a short line doesn't overflow or playback is paused and settled instead of waking at 120 hz
-            if (settled && (!hasOverflow || playingState?.value == false)) {
+            if (settled && !hasOverflow) {
                 lastMs = -1L
-                kotlinx.coroutines.delay(180L)
+                snapshotFlow { viewport.floatValue > 0f && probe.textWidth > viewport.floatValue }.first { it }
+            } else if (settled && playingState?.value == false) {
+                lastMs = -1L
+                val width = viewport.floatValue
+                val textWidth = probe.textWidth
+                val resized = snapshotFlow { viewport.floatValue != width || probe.textWidth != textWidth }
+                if ((positionProvider as? PlaybackClock)?.awaitIfPaused(resized) != true) kotlinx.coroutines.delay(180L)
             }
         }
     }

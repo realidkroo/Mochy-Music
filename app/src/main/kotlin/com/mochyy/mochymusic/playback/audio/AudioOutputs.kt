@@ -158,8 +158,8 @@ class AudioOutputs(private val context: Context) {
             ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
     }
 
-    /** sets the usb dac's mixer to the song's rate (bit-perfect when it takes exactly our format) just before a track opens */
-    fun prepareMixer(sampleRate: Int, channels: Int, encoding: Int) {
+    /** sets the usb dac's mixer to the song's rate with normal Android volume control just before a track opens */
+    fun prepareMixer(sampleRate: Int, channels: Int) {
         if (!passthrough || Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
         val device = activeDevice()?.takeIf { kindOf(it.type) == Kind.USB }
         if (device == null) {
@@ -167,7 +167,7 @@ class AudioOutputs(private val context: Context) {
             return
         }
         if (mixedDevice != null && mixedDevice?.id != device.id) clearMixer()
-        val set = runCatching { UsbMixer.apply(audioManager, device, sampleRate, channels, encoding) }
+        val set = runCatching { UsbMixer.apply(audioManager, device, sampleRate, channels) }
             .onFailure { Timber.tag(Tag).w(it, "couldn't set the dac's mixer") }
             .getOrNull()
         mixedDevice = device.takeIf { set != null }
@@ -271,7 +271,7 @@ class AudioOutputs(private val context: Context) {
 // android 14's per-device mixer, kept apart so older phones never load AudioMixerAttributes
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 private object UsbMixer {
-    fun apply(audioManager: AudioManager, device: AudioDeviceInfo, sampleRate: Int, channels: Int, encoding: Int): AudioOutputs.Mixer? {
+    fun apply(audioManager: AudioManager, device: AudioDeviceInfo, sampleRate: Int, channels: Int): AudioOutputs.Mixer? {
         val mask = when (channels) {
             1 -> AudioFormat.CHANNEL_OUT_MONO
             2 -> AudioFormat.CHANNEL_OUT_STEREO
@@ -285,11 +285,9 @@ private object UsbMixer {
         }
         val atRate = audioManager.getSupportedMixerAttributes(device)
             .filter { it.format.sampleRate == sampleRate && it.format.channelMask == mask }
-        val bitPerfect = atRate.firstOrNull {
-            it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT && it.format.encoding == encoding
-        }
-        // no bit-perfect match: the song's own rate still spares it the resample to 48 khz
-        val pick = bitPerfect ?: atRate
+        // Only MixerPass applies PCM gain when Android bypasses its volume mixer.
+        // Normal playback (including fallback and crossfade) must retain system gain.
+        val pick = atRate
             .filter { it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_DEFAULT }
             .maxByOrNull { AudioOutputs.bitDepthOf(it.format.encoding) ?: 0 }
         if (pick == null) {

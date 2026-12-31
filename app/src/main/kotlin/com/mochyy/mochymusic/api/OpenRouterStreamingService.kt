@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.api
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -44,13 +46,13 @@ object OpenRouterStreamingService {
         extraInstructions: String = "",
     ): Flow<StreamChunk> = flow {
         if (text.isBlank()) {
-            emit(StreamChunk.Error("Input text is empty"))
+            emit(StreamChunk.Error(App.string(R.string.s3_translate_input_empty)))
             return@flow
         }
 
         val resolvedUrl = baseUrl.trim().ifBlank { "https://openrouter.ai/api/v1/chat/completions" }.toHttpUrlOrNull()
         if (resolvedUrl == null || !TranslationProviders.allowsUrl(resolvedUrl)) {
-            emit(StreamChunk.Error("The API address must use HTTPS (plain http only works for your own computer or home network)"))
+            emit(StreamChunk.Error(App.string(R.string.s3_translate_https_required)))
             return@flow
         }
 
@@ -161,7 +163,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     } catch (e: Exception) {
                         "HTTP ${response.code}: ${response.message}"
                     }
-                    emit(StreamChunk.Error("Translation failed: $errorMsg"))
+                    emit(StreamChunk.Error(App.string(R.string.s3_translate_failed_reason, errorMsg)))
                     return@flow
                 }
 
@@ -185,7 +187,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                                     emit(StreamChunk.Complete(translatedLines))
                                 }.onFailure { error ->
                                     Timber.e(error, "Failed to parse translation")
-                                    emit(StreamChunk.Error(error.message ?: "Parsing failed"))
+                                    emit(StreamChunk.Error(error.message ?: App.string(R.string.s3_translate_parsing_failed)))
                                 }
                                 return@flow
                             }
@@ -216,13 +218,13 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     result.onSuccess { translatedLines ->
                         emit(StreamChunk.Complete(translatedLines))
                     }.onFailure { error ->
-                        emit(StreamChunk.Error(error.message ?: "Parsing failed"))
+                        emit(StreamChunk.Error(error.message ?: App.string(R.string.s3_translate_parsing_failed)))
                     }
                 }
             }
         } catch (e: Exception) {
             Timber.e(e, "Streaming error")
-            emit(StreamChunk.Error(e.message ?: "Unknown error"))
+            emit(StreamChunk.Error(e.message ?: App.string(R.string.s3_unknown_error)))
         }
     }.flowOn(Dispatchers.IO)
 
@@ -260,7 +262,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
         }
 
         if (translatedLines == null) {
-            return Result.failure(Exception("Failed to parse translation"))
+            return Result.failure(Exception(App.string(R.string.s3_translate_parse_failed)))
         }
 
         return when {

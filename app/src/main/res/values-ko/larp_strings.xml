@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="larp_mode">Larp 모드</string>
-    <string name="larp_sheet_image">과장에는 한계가 없습니다</string>
-    <string name="larp_sheet_title">플레이어에 표시되는 일부 정보가 바뀝니다. 과장할 준비가 되었나요?</string>
+    <string name="larp_sheet_image">과장에는 한계가 없어요</string>
+    <string name="larp_sheet_title">플레이어에 표시되는 일부 정보가 바뀌어요. 과장할 준비가 되었나요?</string>
     <string name="larp_sheet_body">나중에 끄는 것 잊지 마세요 :)</string>
     <string name="larp_sheet_button">67</string>
     <string name="larp_sheet_levels">단계 선택</string>
@@ -64,7 +64,7 @@
     <string name="larp_brainrot_power">18 W</string>
     <string name="larp_brainrot_channels">귀로 조정한 스테레오</string>
     <string name="larp_brainrot_source">믹싱 콘솔에서 실시간 전달</string>
-    <string name="larp_brainrot_decoder">없음, Mochy는 FLAC을 모국어처럼 읽습니다</string>
+    <string name="larp_brainrot_decoder">없음, Mochy는 FLAC을 모국어처럼 읽어요</string>
     <string name="larp_brainrot_runs">밈 중독</string>
     <string name="larp_brainrot_effects">없음, 아티스트가 모든 비트를 승인함</string>
     <string name="larp_brainrot_hires">64비트 부동소수점, 금도금</string>
@@ -83,5 +83,5 @@
     <string name="larp_maxxing_hires">64비트 부동소수점, 그대로 전달</string>
     <string name="larp_maxxing_route">중간 디코더 없이 Mochy에서 DAC로 전달</string>
     <string name="larp_maxxing_jitter">0 ps</string>
-    <string name="larp_maxxing_buffer">0 ms, 재생을 누르기도 전에 재생됩니다</string>
+    <string name="larp_maxxing_buffer">0 ms, 재생을 누르기도 전에 재생돼요</string>
 </resources>

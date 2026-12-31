@@ -135,6 +135,18 @@ sealed interface RecapAvailability {
 // the plays a period's stats were made from, for the year story's album and month by month pages
 internal class RecapPlays(val events: List<RecapEventRow>, val songs: Map<String, Song>)
 
+// the UI text the stats helper needs, bound once the app's home view model starts
+internal object RecapStrings {
+    @Volatile
+    private var appContext: Context? = null
+
+    fun bind(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    fun unknownArtist(): String = appContext?.getString(R.string.unknown_artist).orEmpty()
+}
+
 internal object RecapRepository {
 
     suspend fun load(db: MusicDatabase, range: StatsRange): ListeningStats = loadWithPlays(db, range).first
@@ -253,7 +265,7 @@ internal object RecapRepository {
             return RecapSong(
                 id = id,
                 title = song.song.title,
-                artistName = song.artists.joinToString(", ") { it.name }.ifBlank { song.song.albumName ?: "Unknown artist" },
+                artistName = song.artists.joinToString(", ") { it.name }.ifBlank { song.song.albumName ?: RecapStrings.unknownArtist() },
                 artistThumbnailUrl = song.artists.firstNotNullOfOrNull { it.thumbnailUrl },
                 thumbnailUrl = song.song.thumbnailUrl,
                 playTimeMs = acc.ms,
@@ -443,9 +455,9 @@ internal fun formatHoursDecimal(ms: Long): String {
 }
 
 /** Morning / afternoon / evening / night, for the hour a peak falls in. */
-internal fun timeOfDayName(hour: Int): String = when (hour) {
-    in 5..11 -> "mornings"
-    in 12..16 -> "afternoons"
-    in 17..21 -> "evenings"
-    else -> "nights"
+internal fun timeOfDayName(context: Context, hour: Int): String = when (hour) {
+    in 5..11 -> context.getString(R.string.ui_time_mornings)
+    in 12..16 -> context.getString(R.string.ui_time_afternoons)
+    in 17..21 -> context.getString(R.string.ui_time_evenings)
+    else -> context.getString(R.string.ui_time_nights)
 }

@@ -60,7 +60,7 @@
 
     <!-- Pantallas de listas de reproducción -->
     <string name="playlist_removed_song_from">Se quitó %1$s de %2$s</string>
-    <string name="playlist_fallback_name">lista de reproducción</string>
+    <string name="playlist_fallback_name">Lista de reproducción</string>
     <string name="playlist_drag_to_move">Arrastra para mover</string>
     <string name="playlist_related">Listas de reproducción relacionadas</string>
     <string name="playlist_sort_order">Orden de clasificación</string>
@@ -87,7 +87,7 @@
     <string name="search_exact_matches">Coincidencias exactas</string>
     <string name="search_no_results">Sin resultados</string>
     <string name="search_placeholder_tracks_albums">Buscar canciones, álbumes, letras…</string>
-    <string name="search_by_artist">por %1$s</string>
+    <string name="search_by_artist">Por %1$s</string>
 
     <!-- Hoja de sugerencia de región -->
     <string name="suggestion_choose_region">Elegir región de sugerencias</string>
@@ -115,4 +115,38 @@
     <string name="album_releases_for_you">Lanzamientos para ti</string>
     <string name="album_explicit_tag">Explícito</string>
     <string name="album_load_failed">No se pudo cargar este álbum. Toca para reintentar</string>
+    <string name="about_license_offline_subtitle">Lee la licencia GPL-3.0 completa sin conexión</string>
+    <string name="about_license_loading">Cargando el texto de la licencia…</string>
+    <string name="about_license_open_online">Ver en GitHub →</string>
+    <string name="about_license_failed">No se pudo leer el archivo de licencia incluido.</string>
+    <string name="playlist_menu_duplicates">Quitar duplicados</string>
+    <string name="playlist_menu_duplicates_desc">Revisa las canciones que están más de una vez</string>
+    <string name="duplicates_title">Duplicados</string>
+    <string name="duplicates_looking">Buscando canciones repetidas…</string>
+    <string name="duplicates_none">Todas las canciones de esta lista de reproducción aparecen una sola vez.</string>
+    <string name="duplicates_hint">Las copias marcadas se quitan. La misma canción repetida se marca por ti; otras versiones, como su video musical, se quedan a menos que las marques.</string>
+    <string name="duplicates_row_first">Primera en la lista · #%1$d</string>
+    <string name="duplicates_row_same">Misma canción otra vez · #%1$d</string>
+    <string name="duplicates_row_video">Video musical · #%1$d</string>
+    <string name="duplicates_row_version">Otra versión · #%1$d</string>
+    <string name="duplicates_nothing_ticked">Marca una copia para quitarla</string>
+    <string name="duplicates_removing">Quitando…</string>
+    <plurals name="duplicates_remove">
+        <item quantity="one">Quitar %d canción</item>
+        <item quantity="many">Quitar %d canciones</item>
+        <item quantity="other">Quitar %d canciones</item>
+    </plurals>
+    <plurals name="duplicates_removed">
+        <item quantity="one">Se quitó %1$d duplicado de %2$s</item>
+        <item quantity="many">Se quitaron %1$d duplicados de %2$s</item>
+        <item quantity="other">Se quitaron %1$d duplicados de %2$s</item>
+    </plurals>
+    <string name="about_license_offline_title">GNU General Public License v3.0</string>
+    <string name="duplicates_group">%1$s · %2$s</string>
+    <string name="search_category_users">Usuarios de Mochy</string>
+    <string name="search_users_sign_in">Inicia sesión en Social de Mochy para buscar usuarios</string>
+    <string name="search_users_sign_in_action">Abrir Social</string>
+    <string name="search_users_min_chars">Escribe al menos 2 caracteres para buscar usuarios de Mochy</string>
+    <string name="search_users_empty">No se encontraron usuarios de Mochy</string>
+    <string name="search_users_see_all">Ver todo</string>
 </resources>

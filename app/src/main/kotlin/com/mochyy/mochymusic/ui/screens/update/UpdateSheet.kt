@@ -1,5 +1,6 @@
 package com.mochyy.mochymusic.ui.screens.update
 
+import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -11,8 +12,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -94,6 +94,8 @@ import com.mochyy.mochymusic.core.updater.parseFullVersion
 import com.mochyy.mochymusic.ui.component.BetaBadge
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.player.menu.MenuSurface
 import com.mochyy.mochymusic.ui.screens.donate.showSupportSheet
@@ -112,13 +114,13 @@ fun rememberUpdateState(deferForLaunch: Boolean = false): androidx.compose.runti
             // wait until launch intro completes so cold start skips eager github network traffic
             com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
         }
-        state.value = checkUpdate(updateChannel(context), force = false)
+        state.value = checkUpdate(context, updateChannel(context), force = false)
     }
     return state
 }
 
 /** asks github (or the shared copy, unless force is set) whether a newer release is out on the channel */
-private suspend fun checkUpdate(channel: UpdateChannel, force: Boolean): UpdateState =
+private suspend fun checkUpdate(context: Context, channel: UpdateChannel, force: Boolean): UpdateState =
     getLatestRelease(channel, force).fold(
         onSuccess = { release ->
             when {
@@ -127,7 +129,7 @@ private suspend fun checkUpdate(channel: UpdateChannel, force: Boolean): UpdateS
                 else -> UpdateState.UpToDate
             }
         },
-        onFailure = { UpdateState.Failed(it.message ?: "Couldn't reach GitHub") },
+        onFailure = { UpdateState.Failed(it.message ?: context.getString(R.string.sweep2_update_github_unreachable)) },
     )
 
 /** shows the app version sheet as a PopupSheet, see docs/popup-sheet.skill.md */
@@ -152,7 +154,7 @@ private fun PopupSheetState.showUpdateDetailSheet(release: GithubRelease) {
 }
 
 @Composable
-internal fun SheetPrimaryButton(text: String, onClick: () -> Unit) {
+internal fun SheetPrimaryButton(text: String, onClick: () -> Unit, primary: Boolean = false) {
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
@@ -160,11 +162,18 @@ internal fun SheetPrimaryButton(text: String, onClick: () -> Unit) {
             .fillMaxWidth()
             .height(50.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.26f))
+            // primary is the available look the app's other pills use: solid white with dark text
+            .background(if (primary) Color.White else Color.White.copy(alpha = 0.26f))
             .clickable(interactionSource = interaction, indication = RemoteFocus, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp)
+        Text(
+            text = text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.4).sp,
+            color = if (primary) Color.Black else Color.Unspecified,
+        )
     }
 }
 
@@ -190,7 +199,7 @@ private fun ColumnScope.UpdateSheetContent(
     var previous by remember { mutableStateOf<GithubRelease?>(null) }
 
     suspend fun refresh(force: Boolean) {
-        state = checkUpdate(channel, force)
+        state = checkUpdate(context, channel, force)
         // a failed check keeps what it knew, so the rows don't vanish when offline
         getLatestRelease(UpdateChannel.Release).onSuccess { latestRelease = it }
         getPreviousRelease(channel).onSuccess { previous = it }
@@ -244,7 +253,7 @@ private fun ColumnScope.UpdateSheetContent(
             }
 
             Spacer(Modifier.height(14.dp))
-            Text("Mochy", fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+            Text(stringResource(R.string.app_name), fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     installed,
@@ -278,8 +287,8 @@ private fun ColumnScope.UpdateSheetContent(
                 )
                 AnimatedVisibility(
                     visible = previous != null,
-                    enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
+                    enter = expandVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) + fadeIn(tween()),
+                    exit = shrinkVertically(tween()) + fadeOut(tween()),
                 ) {
                     previous?.let { older ->
                         ActionRow(
@@ -341,8 +350,8 @@ private fun ChannelBadge(latestRelease: GithubRelease?) {
     AnimatedContent(
         targetState = label,
         transitionSpec = {
-            (scaleIn(spring(dampingRatio = 0.5f, stiffness = 500f), initialScale = 0.6f) + fadeIn())
-                .togetherWith(scaleOut(targetScale = 0.6f) + fadeOut())
+            (scaleIn(spring(dampingRatio = 0.5f, stiffness = 500f), initialScale = 0.6f) + fadeIn(tween()))
+                .togetherWith(scaleOut(targetScale = 0.6f) + fadeOut(tween()))
         },
         label = "channelBadge",
     ) { text ->
@@ -407,7 +416,7 @@ private fun StatusRow(
         rememberInfiniteTransition(label = "statusPulse").animateFloat(
             initialValue = 0.35f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(loopTween(700), RepeatMode.Reverse),
             label = "statusPulseAlpha",
         )
     } else {
@@ -514,7 +523,8 @@ private fun ActionRow(
     }
 }
 
-const val UpdateHeadline = "Theres an update~!"
+@Composable
+fun UpdateHeadline(): String = stringResource(R.string.sweep2_update_headline)
 
 @Composable
 private fun ColumnScope.UpdateDetailContent(
@@ -585,7 +595,7 @@ private fun ColumnScope.UpdateDetailContent(
             .clip(RoundedCornerShape(18.dp))
             .background(MenuRowSurface)
             .padding(16.dp)
-            .animateContentSize()
+            .animateContentSize(tween())
     ) {
         Text(text = stringResource(R.string.update_changelog), fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(4.dp))
@@ -625,7 +635,7 @@ private fun ColumnScope.UpdateDetailContent(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "${BuildConfig.APPLICATION_ID} · ${formatBytes(release.apkSizeBytes)}",
+                text = "${BuildConfig.APPLICATION_ID} · ${formatBytes(release.apkSizeBytes, stringResource(R.string.final_unknown_size))}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 11.sp,
                 maxLines = 1,

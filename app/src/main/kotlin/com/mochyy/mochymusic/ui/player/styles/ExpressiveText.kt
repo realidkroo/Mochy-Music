@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -747,7 +748,7 @@ fun ExpressiveLyrics(
             interludes.firstOrNull { t >= it.startMs - 150L && t < it.endMs + 700L }
         }
     }
-    BoxWithConstraints(modifier = modifier) {
+    BoxWithConstraints(modifier = modifier.clipToBounds()) {
         val widthPx = constraints.maxWidth.toFloat()
         val heightPx = if (constraints.hasBoundedHeight) constraints.maxHeight.toFloat() else widthPx
         val basePx = with(density) { baseSize.toPx() }
@@ -767,9 +768,8 @@ fun ExpressiveLyrics(
         // the next line is measured a frame after this one lands, long before it's needed
         androidx.compose.runtime.LaunchedEffect(shown, cache) {
             androidx.compose.runtime.withFrameMillis { }
-            cache.keepOnly((first - 1)..(shown + 1))
-            val next = shown + 1
-            if (next in lines.indices) {
+            cache.keepOnly((first - 1)..(shown + 2))
+            for (next in (shown + 1)..minOf(shown + 2, lines.lastIndex)) {
                 val e = lines[next]
                 val reading = readingOf(e.romanizedTextFlow.value, e.rubyFlow.value, e.text)
                 val translation = e.translatedTextFlow.value?.takeIf { it.isNotBlank() && it != e.text }

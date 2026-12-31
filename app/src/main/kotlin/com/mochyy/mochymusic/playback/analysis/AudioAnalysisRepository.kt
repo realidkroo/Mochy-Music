@@ -8,7 +8,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import com.mochyy.mochymusic.crossmix.CrossmixAnalysisRepository
-import com.mochyy.mochymusic.crossmix.StreamingTrackAnalyzer
 import androidx.core.net.toUri
 import androidx.media3.exoplayer.source.MediaSource
 import com.mochyy.mochymusic.playback.audio.StreamPcmDecoder
@@ -178,7 +177,7 @@ class AudioAnalysisRepository(
                         analyzer = AudioAnalyzer(
                             format = format,
                             expectedFrames = durationUs * format.sampleRate / 1_000_000L,
-                            tempo = if (known == null) StreamingTrackAnalyzer() else null,
+                            tempo = if (known == null) crossmix.quickAnalyzer() else null,
                         )
                     } else if (opened.sampleRate != format.sampleRate || opened.channels != format.channels) {
                         error("the stream changed format halfway through")

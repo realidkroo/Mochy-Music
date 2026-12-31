@@ -27,6 +27,7 @@ import com.mochyy.mochymusic.module.catalog.CatalogArtistRef
 import com.mochyy.mochymusic.module.catalog.HomePage
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.filterExplicit
+import com.mochyy.mochymusic.R
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -68,6 +69,7 @@ object ServiceHomeProvider {
         track: IntegrationTrack,
         serviceId: String,
         matcher: TrackMatcher?,
+        unknownArtist: String,
     ): SongItem {
         val matched = if (matcher != null && CatalogBackend.isAvailable.value) {
             runCatching { matcher.match(track.toImportedTrack()) }.getOrNull()
@@ -85,7 +87,7 @@ object ServiceHomeProvider {
             .split(",", "&", "feat.", "ft.")
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-            .ifEmpty { listOf(track.artist.ifBlank { "Unknown" }) }
+            .ifEmpty { listOf(track.artist.ifBlank { unknownArtist }) }
             .map { CatalogArtistRef(name = it, id = null) }
         return SongItem(
             id = syntheticId,
@@ -133,7 +135,7 @@ object ServiceHomeProvider {
                         async {
                             val key = track.id ?: "${track.title.lowercase()}|${track.artist.lowercase()}"
                             matchedCache[key] ?: gate.withPermit {
-                                toPlayableSongItem(track, serviceId, matcher).also { matchedCache[key] = it }
+                                toPlayableSongItem(track, serviceId, matcher, context.getString(R.string.unknown)).also { matchedCache[key] = it }
                             }
                         }
                     }
@@ -234,7 +236,7 @@ object ServiceHomeProvider {
                                 title = artist.name,
                                 items = items,
                                 thumbnailUrl = artist.artworkUrl,
-                                label = "More like",
+                                label = context.getString(R.string.home_more_like),
                             )
                         } else null
                     }
@@ -253,7 +255,7 @@ object ServiceHomeProvider {
                                 title = trackSeed.title,
                                 items = items,
                                 thumbnailUrl = trackSeed.artworkUrl,
-                                label = "Because you like",
+                                label = context.getString(R.string.home_because_you_like),
                             )
                         } else null
                     } else null
@@ -270,7 +272,7 @@ object ServiceHomeProvider {
             }
             if (shortRotationItems.size >= 4) {
                 homeSections += HomePage.Section(
-                    title = "Your $serviceName Rotation",
+                    title = context.getString(R.string.ui_service_rotation_title, serviceName),
                     label = serviceName,
                     thumbnail = shortRotationItems.firstOrNull()?.thumbnail,
                     items = shortRotationItems,
@@ -284,7 +286,7 @@ object ServiceHomeProvider {
             }
             if (longFavItems.size >= 4) {
                 homeSections += HomePage.Section(
-                    title = "All-Time $serviceName Favorites",
+                    title = context.getString(R.string.ui_service_favorites_title, serviceName),
                     label = serviceName,
                     thumbnail = longFavItems.firstOrNull()?.thumbnail,
                     items = longFavItems,
@@ -335,6 +337,7 @@ object ServiceHomeProvider {
                 topArtists = seedTopArtists,
                 allResolvedSongs = (resolvedHeroRecs + shortRotationItems + longFavItems + homeSections.flatMap { it.items.filterIsInstance<SongItem>() })
                     .distinctBy { it.id },
+                context = context,
             )
 
             return ServiceHomeFeed(
@@ -398,6 +401,7 @@ object ServiceHomeProvider {
     private fun buildArtistGroups(
         topArtists: List<IntegrationArtist>,
         allResolvedSongs: List<SongItem>,
+        context: Context,
     ): List<ArtistGroup> {
         if (allResolvedSongs.isEmpty()) return emptyList()
         val byArtistName = allResolvedSongs.groupBy { it.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty() }
@@ -415,7 +419,7 @@ object ServiceHomeProvider {
             .filter { (k, v) -> k.isNotBlank() && v.isNotEmpty() }
             .take(10)
             .map { (_, songs) ->
-                val displayName = songs.first().artists.firstOrNull()?.name ?: "Artist"
+                val displayName = songs.first().artists.firstOrNull()?.name ?: context.getString(R.string.item_kind_artist)
                 ArtistGroup(
                     artistName = displayName,
                     artistId = null,

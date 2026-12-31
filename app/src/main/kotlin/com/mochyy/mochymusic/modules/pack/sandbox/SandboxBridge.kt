@@ -11,9 +11,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class SandboxBridge(
     private val context: Context,
     private val packKey: String,
+    private val permitted: () -> Boolean = { true },
     private val dex: () -> List<ByteArray>,
 ) : ModuleBridge {
 
+    @Volatile private var closed = false
     private var handle = 0
     private var started = -1
     private var entry: String? = null
@@ -60,12 +62,14 @@ internal class SandboxBridge(
     }
 
     override fun close() {
+        closed = true
         runCatching { PackSandbox.current(started)?.close(handle) }
     }
 
     // the sandbox as it is now; after a restart the pack's code goes back in and this provider is opened and attached again
     @Synchronized
     private fun live(): Pair<ISandbox, Int> {
+        check(!closed && permitted())
         val (service, now) = PackSandbox.connect(context)
         if (now != started) {
             call { PackSandbox.ensureLoaded(service, now, packKey, dex) }

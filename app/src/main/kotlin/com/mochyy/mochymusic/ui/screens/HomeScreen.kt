@@ -2,8 +2,10 @@
 
 package com.mochyy.mochymusic.ui.screens
 
+import com.mochyy.mochymusic.ui.component.BarGlass
 import com.mochyy.mochymusic.ui.component.lookCover
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
@@ -37,8 +39,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import com.mochyy.mochymusic.ui.component.GlassState
 import com.mochyy.mochymusic.ui.component.glassRoot
 import com.mochyy.mochymusic.ui.component.GlassPillBackground
-import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
-import com.mochyy.mochymusic.ui.component.BlurDirection
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.geometry.Rect
@@ -60,6 +60,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -188,6 +189,7 @@ import com.mochyy.mochymusic.ui.menu.PlaylistMenu
 import com.mochyy.mochymusic.ui.menu.YouTubePlaylistMenu
 import com.mochyy.mochymusic.ui.menu.YouTubeSongMenu
 import com.mochyy.mochymusic.ui.utils.SnapLayoutInfoProvider
+import com.mochyy.mochymusic.ui.utils.pulledDown
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.joinByBullet
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -340,7 +342,7 @@ private fun HomeCompactTop(
     }
 }
 
-private val HomeCardShape by squarable { RoundedCornerShape(HomeCardCornerRadius) }
+private val HomeCardShape by squarable { ExactCornerShape(HomeCardCornerRadius) }
 private val CommunityThumbShape by squarable { RoundedCornerShape(12.dp) }
 private val CommunityCardScrim = Brush.verticalGradient(
     colors = listOf(
@@ -479,7 +481,7 @@ fun AllTimeHitsCard(
     Box(
         modifier = modifier
             .height(160.dp)
-            .clip(RoundedCornerShape(HomeCardCornerRadius))
+            .clip(ExactCornerShape(HomeCardCornerRadius))
     ) {
         val context = LocalContext.current
         val request = remember(context, item.thumbnail) {
@@ -559,7 +561,7 @@ private fun HomeShell() {
         ) {
             Icon(
                 painter = painterResource(R.drawable.ic_mochy_mark),
-                contentDescription = "Mochy",
+                contentDescription = stringResource(R.string.app_name),
                 tint = Color.White,
                 modifier = Modifier
                     .launchMarkTarget()
@@ -629,9 +631,10 @@ fun HomeScreen(
     val keepListening by viewModel.keepListening.collectAsStateWithLifecycle()
     val accountPlaylists by viewModel.accountPlaylists.collectAsStateWithLifecycle()
     val localPlaylists by viewModel.localPlaylists.collectAsStateWithLifecycle()
-    val libraryArtists by viewModel.libraryArtists.collectAsStateWithLifecycle()
+    val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
+    val usesHero = homeStyle == HomeStyle.MOCHYY
     // route playlist loading through viewmodel instead of querying room directly in composition
-    val playlistPicks = remember(localPlaylists, viewModel, playerConnection) {
+    val playlistPicks = if (!usesHero) emptyList() else remember(localPlaylists, viewModel, playerConnection) {
         localPlaylists.orEmpty()
             .filter { it.playlist.isEditable && it.songCount > 0 && it.id != "liked" }
             .shuffled()
@@ -657,10 +660,16 @@ fun HomeScreen(
                 }
             }
     }
+    val context = LocalContext.current
     // a new install's hero, what was just imported or else a song from each artist picked in onboarding, or the artists themselves if their songs couldn't be fetched
-    val starterSongs by viewModel.starterSongs.collectAsStateWithLifecycle()
-    val starterItems = remember(localPlaylists, libraryArtists, starterSongs) {
-        val imported = localPlaylists.orEmpty()
+    val starterSongs = if (usesHero) viewModel.starterSongs.collectAsStateWithLifecycle().value else null
+    // only the fallback for a new library needs the artist list
+    val needsArtists = remember(starterSongs, localPlaylists) {
+        starterSongs?.isEmpty() == true && localPlaylists.orEmpty().none { it.songCount > 0 && it.id != "liked" }
+    }
+    val libraryArtists = if (needsArtists) viewModel.libraryArtists.collectAsStateWithLifecycle().value else emptyList()
+    val starterItems = if (!usesHero) emptyList() else remember(context, localPlaylists, libraryArtists, starterSongs) {
+        val imported = localPlaylists.orEmpty().asSequence()
             .filter { it.songCount > 0 && it.id != "liked" }
             .take(5)
             .map {
@@ -668,10 +677,10 @@ fun HomeScreen(
                     kind = com.mochyy.mochymusic.ui.component.StarterItem.Kind.Playlist,
                     id = it.id,
                     title = it.playlist.name,
-                    detail = "${it.songCount} songs",
+                    detail = context.resources.getQuantityString(R.plurals.n_song, it.songCount, it.songCount),
                     thumbnailUrl = it.thumbnails.firstOrNull() ?: it.playlist.thumbnailUrl,
                 )
-            }
+            }.toList()
         val songs = starterSongs
         imported.ifEmpty {
             when {
@@ -730,7 +739,6 @@ fun HomeScreen(
     val accountPlaylistsRowState = rememberCardRowState()
     val recommendedForYouGridState = rememberTrackGridState()
     val forgottenFavoritesLazyGridState = rememberTrackGridState()
-    val homeStyle by rememberEnumPreference(HomeStyleKey, defaultValue = HomeStyle.MOCHYY)
 
     val accountName by viewModel.accountName.collectAsStateWithLifecycle()
     val accountImageUrl by viewModel.accountImageUrl.collectAsStateWithLifecycle()
@@ -742,7 +750,6 @@ fun HomeScreen(
         .takeIf { it.isNotBlank() }
         ?.let { if (it.contains("://")) it else "file://$it" }
     val profileImageUrl = localProfileImageUrl ?: accountImageUrl
-    val context = LocalContext.current
     val profileImageRequest = remember(context, profileImageUrl) {
         profileImageUrl?.let { imageUrl ->
             ImageRequest.Builder(context)
@@ -912,13 +919,13 @@ fun HomeScreen(
             cover = when {
                 playlist == null -> null
                 playlist.id == "liked" -> { size ->
-                    LikedSongsThumbnail(size = size, shape = RoundedCornerShape(HomeCardCornerRadius))
+                    LikedSongsThumbnail(size = size, shape = ExactCornerShape(HomeCardCornerRadius))
                 }
                 else -> { size ->
                     PlaylistThumbnail(
                         thumbnails = playlist.thumbnails,
                         size = size,
-                        shape = RoundedCornerShape(HomeCardCornerRadius),
+                        shape = ExactCornerShape(HomeCardCornerRadius),
                         placeHolder = {
                             Icon(
                                 painter = painterResource(R.drawable.queue_music),
@@ -971,13 +978,14 @@ fun HomeScreen(
     }
 
     // the year's story leads the hero from the 1st of december to the 6th of january, and opens from it
-    val rewrapCard = com.mochyy.mochymusic.ui.component.rememberRewrapHero()
+    val rewrapCard = if (usesHero) com.mochyy.mochymusic.ui.component.rememberRewrapHero() else null
 
     // the speed dial's covers for the hero card, and the sheet it summons
-    val speedDialCovers = remember(speedDialItems) {
+    val speedDialCovers = if (!usesHero) emptyList() else remember(speedDialItems) {
         speedDialItems.mapNotNull { it.thumbnail?.takeIf(String::isNotEmpty) }.distinct().take(16)
     }
-    val speedDialOwner = accountName.takeUnless { it.isBlank() || it == "Guest" }
+    val guestName = stringResource(R.string.ui_account_guest)
+    val speedDialOwner = accountName.takeUnless { it.isBlank() || it == guestName }
     val openSpeedDial: () -> Unit = {
         menuState.show(fullBleed = true) {
             SpeedDialSheet(
@@ -996,6 +1004,7 @@ fun HomeScreen(
     }
 
     val ytItemCard: @Composable (CatalogItem) -> Unit = { item ->
+        val localPlaylistAuthor = stringResource(R.string.ui_local_playlist)
         val activeMeta = mediaMetadataState.value
         HomeCoverCard(
             title = item.title,
@@ -1027,7 +1036,7 @@ fun HomeScreen(
                         is PlaylistItem -> when {
                             item.id == "liked" -> navController.navigate("auto_playlist/liked")
                             // a pinned library playlist keeps its local id but has no author
-                            item.author?.name == "Local Playlist" || item.id.startsWith("LP") -> navController.navigate("local_playlist/${item.id}")
+                            item.author?.name == localPlaylistAuthor || item.id.startsWith("LP") -> navController.navigate("local_playlist/${item.id}")
                             else -> navController.navigate("online_playlist/${item.id}")
                         }
                     }
@@ -1191,29 +1200,31 @@ fun HomeScreen(
             addCategories(categories.size)
 
             // youtube's live and video shelves sit in the rows above, and its speed dial behind the hero when there is one
-            val homePageSections = homePage?.sections.orEmpty()
-                .mapIndexed { index, section -> index to section }
-                .filter { (index, section) ->
-                    index != promotedHomeSectionIndex &&
-                        feedVideoKinds[index] != FeedVideoKind.Live && feedVideoKinds[index] != FeedVideoKind.MusicVideos &&
-                        !(section.isSpeedDial && homeStyle == HomeStyle.MOCHYY)
-                }
-            homePageSections.firstOrNull()?.let { (index, section) -> list.add(HomeSection.HomePageSection(index, section.title)) }
-            if (allTimeHits?.isNotEmpty() == true) list.add(HomeSection.AllTimeHits)
-            homePageSections.drop(1).forEach { (index, section) ->
+            var insertedHits = false
+            val showHits = allTimeHits?.isNotEmpty() == true
+            homePage?.sections.orEmpty().forEachIndexed { index, section ->
+                val kind = feedVideoKinds[index]
+                if (index == promotedHomeSectionIndex || kind == FeedVideoKind.Live || kind == FeedVideoKind.MusicVideos ||
+                    (section.isSpeedDial && homeStyle == HomeStyle.MOCHYY) || section.items.isEmpty()
+                ) return@forEachIndexed
                 list.add(HomeSection.HomePageSection(index, section.title))
+                if (showHits && !insertedHits) {
+                    list.add(HomeSection.AllTimeHits)
+                    insertedHits = true
+                }
             }
+            if (showHits && !insertedHits) list.add(HomeSection.AllTimeHits)
 
             applyHomeLayout(list, homeSectionOrder, homeHiddenSections)
         }
     }
 
-    LaunchedEffect(mostPlayedSongsForHome) {
-        quickPicksLazyGridState.scrollToItem(0)
+    // keep the restored row position on a tab switch, reset only when new picks arrive
+    LaunchedEffect(quickPicksLazyGridState) {
+        snapshotFlow { mostPlayedSongsForHome }.drop(1).collect { quickPicksLazyGridState.scrollToItem(0) }
     }
-
-    LaunchedEffect(forgottenFavorites) {
-        forgottenFavoritesLazyGridState.scrollToItem(0)
+    LaunchedEffect(forgottenFavoritesLazyGridState) {
+        snapshotFlow { forgottenFavorites }.drop(1).collect { forgottenFavoritesLazyGridState.scrollToItem(0) }
     }
 
     val baseTypography = MaterialTheme.typography
@@ -1335,6 +1346,8 @@ fun HomeScreen(
             }
 
             val homeGlassState = remember { GlassState() }
+            val edge = rememberOverscrollEffect()
+            val pulledDown = remember(edge) { { edge.pulledDown() } }
 
             Box(
                 modifier = Modifier
@@ -1352,7 +1365,8 @@ fun HomeScreen(
                         state = lazylistState,
                         contentPadding = PaddingValues(
                             bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
-                        )
+                        ),
+                        overscrollEffect = edge,
                     ) {
                 when (homeStyle) {
                     HomeStyle.MOCHYY -> {
@@ -1365,6 +1379,7 @@ fun HomeScreen(
                                 playerConnection = playerConnection,
                                 navController = navController,
                                 heroScrollProgressProvider = heroScrollProgressProvider,
+                                pulled = pulledDown,
                                 isLoading = isFirstLoad || starterSongs == null,
                                 hold = launchHold,
                                 gachaPool = gachaPool,
@@ -1628,7 +1643,7 @@ fun HomeScreen(
                                                             if (category.kind == HomeCategory.Kind.MoreLikeArtist) {
                                                                 CircleShape
                                                             } else {
-                                                                RoundedCornerShape(ThumbnailCornerRadius)
+                                                                ExactCornerShape(ThumbnailCornerRadius)
                                                             }
                                                         )
                                                 )
@@ -1784,7 +1799,7 @@ fun HomeScreen(
                                                 val shape = if (sectionData.endpoint?.isArtistEndpoint == true) {
                                                     CircleShape
                                                 } else {
-                                                    RoundedCornerShape(ThumbnailCornerRadius)
+                                                    ExactCornerShape(ThumbnailCornerRadius)
                                                 }
                                                 val iconRequest = remember(context, thumbnailUrl) {
                                                     val resized = thumbnailUrl.resize(96, 96)
@@ -1876,22 +1891,13 @@ fun HomeScreen(
                 com.mochyy.mochymusic.ui.utils.OwnScope {
                 val showHeroOverlay by remember(heroScrollProgressProvider) { derivedStateOf { heroScrollProgressProvider() > 0.01f } }
                 if (showHeroOverlay) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .graphicsLayer {
-                                alpha = heroScrollProgressProvider().coerceIn(0f, 1f)
-                            }
-                    ) {
-                        ProgressiveGlassBackground(
-                            state = homeGlassState,
-                            maxBlurRadius = { 50f },
-                            foundationColor = backgroundColor,
-                            direction = BlurDirection.BottomToTop,
-                            steps = 3,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    }
+                    BarGlass(
+                        state = homeGlassState,
+                        progress = heroScrollProgressProvider,
+                        maxBlurRadius = 50f,
+                        page = backgroundColor,
+                        modifier = Modifier.matchParentSize(),
+                    )
 
                     val progressiveBar = com.mochyy.mochymusic.ui.component.rememberProgressiveBlur()
                     Box(
@@ -1941,7 +1947,7 @@ fun HomeScreen(
                     Box(contentAlignment = Alignment.CenterStart) {
                         Icon(
                             painter = painterResource(R.drawable.ic_mochy_mark),
-                            contentDescription = "Mochy",
+                            contentDescription = stringResource(R.string.app_name),
                             tint = com.mochyy.mochymusic.ui.theme.LookTheme.ink ?: Color.White,
                             modifier = Modifier
                                 .launchMarkTarget()

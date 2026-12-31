@@ -6,6 +6,10 @@ import android.view.animation.AnimationUtils
 import androidx.compose.runtime.Stable
 import androidx.media3.common.Player
 import com.mochyy.mochymusic.playback.PlayerConnection
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.exp
 
@@ -50,7 +54,23 @@ class PlaybackClock(
         readSpeed = { connection?.effectivePlaybackSpeed ?: 1f },
         offsetMs = offsetMs,
         hasSource = { connection != null },
-    )
+    ) {
+        playback = connection
+    }
+
+    private var playback: PlayerConnection? = null
+
+    // a paused line can sleep through any number of frames, a seek or timing edit still wakes it
+    internal suspend fun awaitIfPaused(resized: Flow<Boolean> = flowOf(false)): Boolean {
+        val connection = playback ?: return false
+        if (connection.isEffectivelyPlaying.value || readIsPlaying()) return false
+        val position = connection.progressState.value.position
+        val offset = connection.lyricsOffsetMs.value
+        combine(connection.isEffectivelyPlaying, connection.progressState, connection.lyricsOffsetMs, resized) { playing, progress, timing, changed ->
+            playing || changed || progress.position != position || timing != offset
+        }.first { it }
+        return true
+    }
 
     private var frameMs = Long.MIN_VALUE
     private var smoothed = 0.0

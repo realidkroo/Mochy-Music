@@ -27,7 +27,7 @@
     <!-- Cipher Settings -->
     <string name="cipher_settings_title">Cipher</string>
     <string name="cipher_status_not_loaded">Non chargé</string>
-    <string name="cipher_status_stale">Obsolète — actualisation à la prochaine lecture</string>
+    <string name="cipher_status_stale">Obsolète - actualisation à la prochaine lecture</string>
     <string name="cipher_status_ready">Prêt</string>
     <string name="cipher_card_description">YouTube signe ses URL de flux avec un script de lecteur qui change périodiquement. mochy met ce script en cache et le retélécharge automatiquement.</string>
     <string name="cipher_player_id">ID du lecteur</string>
@@ -40,13 +40,13 @@
     <string name="cipher_refreshing">Actualisation…</string>
     <string name="cipher_refresh_now">Actualiser maintenant</string>
     <string name="cipher_downloading_script">Téléchargement du dernier script du lecteur</string>
-    <string name="cipher_rate_limited">Limite de requêtes atteinte — réessayez dans %1$s</string>
+    <string name="cipher_rate_limited">Limite de requêtes atteinte - réessayez dans %1$s</string>
     <plurals name="cipher_manual_refreshes_left">
         <item quantity="one">%1$d actualisation manuelle restante</item>
         <item quantity="other">%1$d actualisations manuelles restantes</item>
     </plurals>
     <string name="cipher_updated_to_player">Mis à jour vers le lecteur %1$s</string>
-    <string name="cipher_refresh_failed">Échec de l\'actualisation — vérifiez votre connexion et réessayez</string>
+    <string name="cipher_refresh_failed">Échec de l\'actualisation - vérifiez votre connexion et réessayez</string>
     <string name="cipher_clear_cached_title">Effacer le script en cache</string>
     <string name="cipher_cache_cleared_msg">Script du lecteur en cache effacé</string>
     <string name="cipher_duration_hms">%1$d h %2$02d min %3$02d s</string>

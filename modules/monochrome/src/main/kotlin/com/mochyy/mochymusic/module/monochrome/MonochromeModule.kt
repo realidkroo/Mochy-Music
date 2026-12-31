@@ -151,6 +151,27 @@ class MonochromeModule : SourceModule, ServerListModule {
         return result
     }
 
+    fun searchCatalog(query: String): List<CatalogTrack> {
+        for (server in all.filter { downReason(it) == null && rateLimitRemainingS(it.url) == 0L }.take(2)) {
+            var response = host.httpOrNull(searchRequest(server, query, 25, liveSession()?.value?.takeIf { needsSession(server) })) ?: continue
+            if (response.code == 401 && server.kind == Kind.Conductor && needsSession(server)) {
+                val session = sessionFor(Quiet) ?: continue
+                response = host.httpOrNull(searchRequest(server, query, 25, session)) ?: continue
+            }
+            if (response.code == 429) recordRateLimit(server.url, response)
+            if (response.ok) return tracksIn(server.kind, response.text).take(25).distinctBy { it.id }
+        }
+        throw java.io.IOException("Catalog unavailable")
+    }
+
+    fun catalogStream(row: CatalogTrack, track: TrackQuery): SourceStream? {
+        for (server in all.filter { downReason(it) == null && rateLimitRemainingS(it.url) == 0L }) {
+            val stream = openRow(server, row, track, Quiet)
+            if (stream is ResolveResult.Found) return stream.stream
+        }
+        return null
+    }
+
     private fun resolveOn(server: Server, track: TrackQuery, report: (DiagnosticStep) -> Unit): ResolveResult {
         val waitLeftS = rateLimitRemainingS(server.url)
         if (waitLeftS > 0L) {
@@ -208,6 +229,10 @@ class MonochromeModule : SourceModule, ServerListModule {
             matches[key] = best.track
             best.track
         }
+        return openRow(server, found, track, report)
+    }
+
+    private fun openRow(server: Server, found: CatalogTrack, track: TrackQuery, report: (DiagnosticStep) -> Unit): ResolveResult {
         report(DiagnosticStep("Find the song", true, "${found.title} · ${found.artist}"))
 
         // the head of the file: it should open as flac, and its streaminfo says how fine it is

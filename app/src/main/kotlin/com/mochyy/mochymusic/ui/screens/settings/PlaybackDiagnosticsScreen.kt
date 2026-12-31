@@ -86,7 +86,7 @@ fun PlaybackDiagnosticsScreen(navController: NavController) {
 
                     Spacer(Modifier.height(8.dp))
 
-                    DiagnosticsRow(stringResource(R.string.playback_last_stream), lastValidated?.details ?: "—")
+                    DiagnosticsRow(stringResource(R.string.playback_last_stream), lastValidated?.details ?: "-")
                 }
             }
         }
@@ -207,5 +207,5 @@ private fun copyLogs(
             }
         }
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    clipboard?.setPrimaryClip(ClipData.newPlainText("mochy playback log", text))
+    clipboard?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.playback_logs_clip_label), text))
 }

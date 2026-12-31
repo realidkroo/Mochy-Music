@@ -116,4 +116,6 @@
     <string name="import_component_mirror_yt_title">Đồng thời tạo trên YouTube</string>
     <string name="import_component_mirror_yt_desc">Danh sách phát và lượt thích cũng sẽ được thêm vào tài khoản YouTube của bạn.</string>
     <string name="import_component_mirror_yt_sync_likes">Đồng bộ YouTube giữ lượt thích đồng nhất giữa hai bên, vì vậy các lượt thích này vẫn sẽ được thêm vào YouTube trong lần đồng bộ tiếp theo.</string>
+    <string name="import_sync_btn_ok">OK</string>
+    <string name="import_other_services_title">Amazon Music, SoundCloud, Pandora…</string>
 </resources>

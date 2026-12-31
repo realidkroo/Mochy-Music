@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="import_notice_channel">Importación de música</string>
+    <string name="import_notice_finished">Importación finalizada</string>
+    <string name="import_notice_matched">%1$d de %2$d canciones coincidieron</string>
+    <string name="import_notice_resync_failed">No se pudo volver a sincronizar “%1$s”. %2$s</string>
+    <plurals name="import_notice_added_missing">
+        <item quantity="one">Se añadió %1$d canción nueva a “%2$s”. No se encontró %3$d más en YouTube Music</item>
+        <item quantity="many">Se añadieron %1$d canciones nuevas a “%2$s”. No se encontraron %3$d más en YouTube Music</item>
+        <item quantity="other">Se añadieron %1$d canciones nuevas a “%2$s”. No se encontraron %3$d más en YouTube Music</item>
+    </plurals>
+    <plurals name="import_notice_added">
+        <item quantity="one">Se añadió %1$d canción nueva a “%2$s”</item>
+        <item quantity="many">Se añadieron %1$d canciones nuevas a “%2$s”</item>
+        <item quantity="other">Se añadieron %1$d canciones nuevas a “%2$s”</item>
+    </plurals>
+    <plurals name="import_notice_missing">
+        <item quantity="one">No se encontró %1$d canción nueva en YouTube Music</item>
+        <item quantity="many">No se encontraron %1$d canciones nuevas en YouTube Music</item>
+        <item quantity="other">No se encontraron %1$d canciones nuevas en YouTube Music</item>
+    </plurals>
+    <string name="import_notice_up_to_date">“%1$s” está al día</string>
+    <string name="import_notice_many_added">Canciones nuevas añadidas: %1$d; playlists actualizadas: %2$d</string>
+    <plurals name="import_notice_many_current">
+        <item quantity="one">Tu %1$d playlist importada está al día</item>
+        <item quantity="many">Tus %1$d playlists importadas están al día</item>
+        <item quantity="other">Tus %1$d playlists importadas están al día</item>
+    </plurals>
+    <string name="import_notice_many_failed">No se pudo volver a sincronizar %1$s</string>
+    <string name="import_notice_preview_failed">No se pudo previsualizar el archivo CSV</string>
+    <string name="media_info_copied">%1$s copiado</string>
+    <string name="update_notice_available">Ya salió Mochy %1$s</string>
+    <string name="update_notice_details">Toca para ver las novedades.</string>
+</resources>

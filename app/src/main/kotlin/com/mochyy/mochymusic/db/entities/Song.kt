@@ -62,6 +62,11 @@ constructor(
         get() = song.title
     override val thumbnailUrl: String?
         get() = song.thumbnailUrl
+    fun matchesMetadata(query: String): Boolean =
+        title.contains(query, true) || artists.any { it.name.contains(query, true) } ||
+            song.albumName?.contains(query, true) == true || album?.title?.contains(query, true) == true ||
+            song.genre?.contains(query, true) == true || (song.year ?: album?.year)?.toString() == query
+
     val romanizeLyrics: Boolean
         get() = song.romanizeLyrics
 }

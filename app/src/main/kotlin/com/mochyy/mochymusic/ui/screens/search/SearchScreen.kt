@@ -5,7 +5,6 @@ package com.mochyy.mochymusic.ui.screens.search
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,11 +92,14 @@ import com.mochyy.mochymusic.ui.component.rememberRevealSeenState
 import com.mochyy.mochymusic.ui.component.revealOnAppear
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.glassRoot
+import com.mochyy.mochymusic.ui.screens.library.openLibraryItem
 import com.mochyy.mochymusic.ui.screens.profiles.rememberProfilePopupAnchor
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.MoodAndGenresViewModel
 import com.mochyy.mochymusic.viewmodels.coverKey
 import com.mochyy.mochymusic.viewmodels.OnlineSearchSuggestionViewModel
+import com.mochyy.mochymusic.viewmodels.SearchSuggestionViewState
+import com.mochyy.mochymusic.viewmodels.withoutLibraryRepeats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.component.navigateToTab
@@ -148,6 +151,13 @@ fun SearchScreen(
         com.mochyy.mochymusic.viewmodels.ServiceHomeProvider.activeSearchModule()?.info?.name
     }
     // nothing in the search stack can answer (unplugged, emptied, or no catalog and no service): search stays on your library
+    val modules = playerConnection?.service?.sourceModules
+    val sourceEntries = modules?.entries?.collectAsState()?.value
+    val providers = remember(modules, sourceEntries, routePlan, offlineMode) {
+        if (offlineMode) emptyList() else modules?.searchable().orEmpty()
+    }
+    var preferred by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = providers.firstOrNull { it.first == preferred }
     val localOnlySearch = remember(offlineMode, routePlan, svcVersion, catalogAvailable) {
         offlineMode || com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()
     }
@@ -157,20 +167,6 @@ fun SearchScreen(
         mutableStateOf(TextFieldValue())
     }
     var active by rememberSaveable { mutableStateOf(false) }
-
-    val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
-    val suggestionState by suggestionViewModel.viewState.collectAsState()
-    val peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel()
-    val peopleState by peopleViewModel.state.collectAsState()
-
-    LaunchedEffect(active, query.text) {
-        if (active) {
-            suggestionViewModel.query.value = query.text
-            peopleViewModel.query.value = query.text
-        } else {
-            peopleViewModel.query.value = ""
-        }
-    }
 
     val browseListState = rememberLazyListState()
     val activeListState = rememberLazyListState()
@@ -188,10 +184,16 @@ fun SearchScreen(
         { maxOf(collapse.value, activeProgress.value) }
     }
 
-    val commit: (String) -> Unit = remember(navController, pauseSearchHistory, localOnlySearch) {
+    val commit: (String) -> Unit = remember(navController, pauseSearchHistory, localOnlySearch, selected) {
         { raw ->
             val text = raw.trim()
-            if (localOnlySearch && text.isNotEmpty()) {
+            if (selected != null && text.isNotEmpty()) {
+                focusManager.clearFocus()
+                navController.navigate(searchRoute(text, selected.first))
+                if (!pauseSearchHistory) coroutineScope.launch(Dispatchers.IO) {
+                    database.query { insert(SearchHistory(query = text)) }
+                }
+            } else if (localOnlySearch && text.isNotEmpty()) {
                 // local-only mode: library matches stay on screen with zero online queries
                 focusManager.clearFocus()
             } else if (text.isNotEmpty()) {
@@ -296,40 +298,67 @@ fun SearchScreen(
                     )
                 }
             }
-            if (showActive) {
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                val titleTravelPx = remember(density) { with(density) { SearchTitleBlockHeight.toPx() } }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val p = activeProgress.value.coerceIn(0f, 1f)
-                            alpha = p
-                            // ride locked beneath the morphing search pill as it glides up to the top
-                            translationY = (1f - p) * titleTravelPx
-                            scaleX = 0.94f + 0.06f * p
-                            scaleY = 0.96f + 0.04f * p
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+            // start suggestions on focus, before the first visible frame of the search field's move
+            if (active || showActive) {
+                val top = searchActiveTopPadding()
+                val inset = if (providers.isEmpty()) top else top + 46.dp
+                if (selected != null) {
+                    val bottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+                    Box(Modifier.fillMaxSize().graphicsLayer {
+                        alpha = activeProgress.value.coerceIn(0f, 1f)
+                        translationY = (1f - alpha) * SearchTitleBlockHeight.toPx()
+                    }) {
+                        ProviderResults(selected.first, query.text, inset, bottom, typing = true)
+                    }
+                } else {
+                    val suggestionViewModel: OnlineSearchSuggestionViewModel = hiltViewModel()
+                    val peopleViewModel: com.mochyy.mochymusic.viewmodels.PeopleSearchViewModel = hiltViewModel()
+                    LaunchedEffect(active, query.text) {
+                        if (active) {
+                            suggestionViewModel.query.value = query.text
+                            peopleViewModel.query.value = query.text
                         }
-                ) {
-                    SearchActiveContent(
-                        listState = activeListState,
-                        query = query.text,
-                        state = suggestionState,
-                        onFill = { text ->
-                            query = TextFieldValue(text, TextRange(text.length))
-                        },
-                        onSubmit = commit,
-                        onDeleteHistory = { entry ->
-                            coroutineScope.launch(Dispatchers.IO) {
-                                database.query { delete(entry) }
+                    }
+                    DisposableEffect(peopleViewModel) {
+                        onDispose { peopleViewModel.query.value = "" }
+                    }
+                    val suggestionState by suggestionViewModel.viewState.collectAsStateWithLifecycle()
+                    val peopleState by peopleViewModel.state.collectAsStateWithLifecycle()
+                    val density = androidx.compose.ui.platform.LocalDensity.current
+                    val titleTravelPx = remember(density) { with(density) { SearchTitleBlockHeight.toPx() } }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val p = activeProgress.value.coerceIn(0f, 1f)
+                                alpha = p
+                                // ride locked beneath the morphing search pill as it glides up to the top
+                                translationY = (1f - p) * titleTravelPx
+                                scaleX = 0.94f + 0.06f * p
+                                scaleY = 0.96f + 0.04f * p
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
                             }
-                        },
-                        navController = navController,
-                        people = peopleState.people,
-                        myId = peopleState.myId,
-                        onToggleFollow = peopleViewModel::toggleFollow,
-                    )
+                    ) {
+                        SearchActiveContent(
+                            listState = activeListState,
+                            topPadding = inset,
+                            query = query.text,
+                            state = suggestionState,
+                            onFill = { text ->
+                                query = TextFieldValue(text, TextRange(text.length))
+                            },
+                            onSubmit = commit,
+                            onDeleteHistory = { entry ->
+                                coroutineScope.launch(Dispatchers.IO) {
+                                    database.query { delete(entry) }
+                                }
+                            },
+                            navController = navController,
+                            people = peopleState.people,
+                            myId = peopleState.myId,
+                            onToggleFollow = peopleViewModel::toggleFollow,
+                        )
+                    }
                 }
             }
         }
@@ -339,6 +368,17 @@ fun SearchScreen(
             progressProvider = progressProvider,
             pureBlack = pureBlack,
             title = stringResource(R.string.search),
+            below = if (active && providers.isNotEmpty()) {
+                {
+                    val defaultName = if (localOnlySearch) stringResource(R.string.filter_library) else
+                        activeServiceName ?: com.mochyy.mochymusic.backend.CatalogBackend.activeProviderName.value ?: stringResource(R.string.search)
+                    SearchCategoryRow(
+                        categories = listOf(defaultName) + providers.map { it.second },
+                        selectedIndex = providers.indexOf(selected) + 1,
+                        onSelect = { preferred = providers.getOrNull(it - 1)?.first },
+                    )
+                }
+            } else null,
             trailing = {
                 val menuState = LocalMenuState.current
                 val (anchorMod, openPopup) = rememberProfilePopupAnchor(
@@ -358,7 +398,9 @@ fun SearchScreen(
                 value = query,
                 onValueChange = { query = it },
                 onSearch = commit,
-                placeholder = if (activeServiceName != null) {
+                placeholder = if (selected != null) {
+                    stringResource(R.string.search_service_placeholder, selected.second)
+                } else if (activeServiceName != null) {
                     stringResource(R.string.search_service_placeholder, activeServiceName)
                 } else {
                     stringResource(R.string.search_tracks_placeholder)
@@ -533,12 +575,13 @@ private fun SearchBrowseContent(
 internal fun SearchActiveContent(
     listState: LazyListState,
     query: String,
-    state: com.mochyy.mochymusic.viewmodels.SearchSuggestionViewState,
+    state: SearchSuggestionViewState,
     onFill: (String) -> Unit,
     onSubmit: (String) -> Unit,
     onDeleteHistory: (SearchHistory) -> Unit,
     navController: NavController,
     topPadding: Dp = searchActiveTopPadding(),
+    expandedTop: Dp = 0.dp,
     people: List<com.mochyy.mochymusic.social.SocialPerson> = emptyList(),
     myId: String? = null,
     onToggleFollow: ((com.mochyy.mochymusic.social.SocialPerson) -> Unit)? = null,
@@ -548,15 +591,22 @@ internal fun SearchActiveContent(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val offlineMode by rememberPreference(com.mochyy.mochymusic.constants.OfflineModeKey, defaultValue = false)
+    // while typing, the last letter's rows stay the few frames the phone's own matches take, so the loader doesn't flash on every key
+    if (state.forQuery != query && (state.forQuery.isEmpty() || query.isEmpty())) {
+        Box(Modifier.fillMaxSize().padding(top = topPadding), contentAlignment = Alignment.TopCenter) { SearchPillLoader() }
+        return
+    }
+    val answer = remember(state) { state.withoutLibraryRepeats() }
     // offline the matches are library songs: they play from the phone, a youtube radio can't find their files and stopped at the first pause
     val playFromLibrary: (SongItem) -> Unit = { picked ->
         coroutineScope.launch {
-            val ids = state.items.filterIsInstance<SongItem>().map { it.id }
+            val ids = (state.topMatches + state.recommendedSongs + state.items.filterIsInstance<SongItem>() + picked)
+                .map { it.id }.distinct()
             val found = database.getSongsByIds(ids).associateBy { it.id }
             val items = ids.mapNotNull { found[it]?.toMediaItem() }
             val start = items.indexOfFirst { it.mediaId == picked.id }
             if (start < 0) {
-                playerConnection?.playQueue(YouTubeQueue.radio(picked.toMediaMetadata()))
+                com.mochyy.mochymusic.ui.component.TopToaster.error(context.getString(R.string.local_error_file_gone))
             } else {
                 playerConnection?.playQueue(
                     ListQueue(title = context.getString(R.string.queue_searched_songs), items = items, startIndex = start),
@@ -564,8 +614,15 @@ internal fun SearchActiveContent(
             }
         }
     }
+    // a song from a file has no radio to start, so it's looked up first
+    val openFromLibrary: (CatalogItem) -> Unit = { picked ->
+        coroutineScope.launch {
+            val songs = if (picked is SongItem) database.getSongsByIds(listOf(picked.id)) else emptyList()
+            openLibraryItem(picked, navController, playerConnection, songs)
+        }
+    }
     val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
-    val localOnly = offlineMode || !catalogAvailable
+    val localOnly = offlineMode || !catalogAvailable || com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()
     val revealSeen = rememberRevealSeenState()
     val bottomInset = LocalPlayerAwareWindowInsets.current
         .asPaddingValues()
@@ -581,6 +638,7 @@ internal fun SearchActiveContent(
             state.history.firstOrNull()?.query ?: state.recommendedSongs.firstOrNull()?.id
         } else {
             (if (handleSearch) people.firstOrNull()?.id else null)
+                ?: state.libraryItems.firstOrNull()?.id
                 ?: state.topMatches.firstOrNull()?.id
                 ?: state.suggestions.firstOrNull()
                 ?: people.firstOrNull()?.id
@@ -598,7 +656,7 @@ internal fun SearchActiveContent(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            top = topPadding,
+            top = topPadding + expandedTop,
             bottom = bottomInset + 24.dp,
         ),
     ) {
@@ -648,7 +706,7 @@ internal fun SearchActiveContent(
                     SuggestionResultRow(
                         item = song,
                         onClick = {
-                            if (offlineMode) {
+                            if (localOnly) {
                                 playFromLibrary(song)
                             } else {
                                 playerConnection?.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
@@ -696,8 +754,32 @@ internal fun SearchActiveContent(
             // searching with @handle puts Mochy Users straight at the top
             if (handleSearch) addPeopleSection()
 
-            // the top is the songs that match and what people type next; recommendations sit at the bottom
-            if (state.topMatches.isNotEmpty()) {
+            // on top, so nothing you're about to tap moves when the source answers
+            if (answer.libraryItems.isNotEmpty()) {
+                val ruleAbove = renderedSection
+                renderedSection = true
+                item(key = "library_header") {
+                    ArrivingRow("library_header", revealSeen) {
+                        if (ruleAbove) Spacer(modifier = Modifier.height(10.dp))
+                        SearchSectionHeader(
+                            title = stringResource(R.string.from_your_library),
+                            ruleAbove = ruleAbove,
+                        )
+                    }
+                }
+                items(
+                    items = answer.libraryItems,
+                    key = { "library_${it.id}" },
+                    contentType = { "ytItem" },
+                ) { item ->
+                    ArrivingRow("library_${item.id}", revealSeen) {
+                        SuggestionResultRow(item = item, onClick = { openFromLibrary(item) })
+                    }
+                }
+            }
+
+            val artist = answer.items.filterIsInstance<ArtistItem>().firstOrNull().takeUnless { localOnly }
+            if (answer.topMatches.isNotEmpty()) {
                 val ruleAbove = renderedSection
                 renderedSection = true
                 item(key = "top_matches_header") {
@@ -710,7 +792,7 @@ internal fun SearchActiveContent(
                     }
                 }
                 items(
-                    items = state.topMatches,
+                    items = answer.topMatches,
                     key = { "top_match_${it.id}" },
                     contentType = { "topMatch" },
                 ) { song ->
@@ -718,7 +800,7 @@ internal fun SearchActiveContent(
                         TopMatchSongPill(
                             song = song,
                             onClick = {
-                                if (offlineMode) {
+                                if (localOnly) {
                                     playFromLibrary(song)
                                 } else {
                                     playerConnection?.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
@@ -729,7 +811,48 @@ internal fun SearchActiveContent(
                 }
             }
 
-            if (state.suggestions.isNotEmpty()) {
+            if (artist != null) {
+                item(key = "artist_${artist.id}") {
+                    SuggestionResultRow(artist) { navController.navigate("artist/${artist.id}") }
+                }
+                renderedSection = true
+            }
+
+            if (answer.recommendedSongs.isNotEmpty()) {
+                val ruleAbove = renderedSection
+                renderedSection = true
+                item(key = "song_recs_header") {
+                    ArrivingRow("song_recs_header", revealSeen) {
+                        if (ruleAbove) Spacer(modifier = Modifier.height(10.dp))
+                        SearchSectionHeader(
+                            title = stringResource(R.string.search_recommended_songs),
+                            ruleAbove = ruleAbove,
+                        )
+                    }
+                }
+                items(
+                    items = answer.recommendedSongs,
+                    key = { "song_rec_${it.id}" },
+                    contentType = { "ytItem" },
+                ) { song ->
+                    ArrivingRow("song_rec_${song.id}", revealSeen) {
+                        SuggestionResultRow(
+                            item = song,
+                            onClick = {
+                                if (localOnly) {
+                                    playFromLibrary(song)
+                                } else {
+                                    playerConnection?.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+
+            // offline there's nothing to search again, so past searches stay away
+            val searched = if (localOnly) emptyList() else answer.history
+            if (answer.suggestions.isNotEmpty() || searched.isNotEmpty()) {
                 val ruleAbove = renderedSection
                 renderedSection = true
                 item(key = "suggestion_header") {
@@ -742,7 +865,22 @@ internal fun SearchActiveContent(
                     }
                 }
                 items(
-                    items = state.suggestions.take(5),
+                    items = searched,
+                    key = { "searched_${it.query}" },
+                    contentType = { "suggestion" },
+                ) { entry ->
+                    ArrivingRow("searched_${entry.query}", revealSeen) {
+                        SearchSimpleRow(
+                            text = entry.query,
+                            leadingIcon = R.drawable.history,
+                            pill = true,
+                            onClick = { onSubmit(entry.query) },
+                            trailing = { RowGlyph(R.drawable.arrow_top_left) { onFill(entry.query) } },
+                        )
+                    }
+                }
+                items(
+                    items = answer.suggestions.take(3),
                     key = { "suggestion_$it" },
                     contentType = { "suggestion" },
                 ) { suggestion ->
@@ -759,7 +897,8 @@ internal fun SearchActiveContent(
 
             if (!handleSearch) addPeopleSection()
 
-            if (state.items.isNotEmpty()) {
+            val remaining = answer.items.filterNot { it == artist }
+            if (remaining.isNotEmpty()) {
                 val ruleAbove = renderedSection
                 renderedSection = true
                 item(key = "top_result_header") {
@@ -772,7 +911,7 @@ internal fun SearchActiveContent(
                     }
                 }
                 items(
-                    items = state.items,
+                    items = remaining,
                     key = { "item_${it.id}" },
                     contentType = { "ytItem" },
                 ) { item ->
@@ -780,48 +919,10 @@ internal fun SearchActiveContent(
                         SuggestionResultRow(
                             item = item,
                             onClick = {
-                                when (item) {
-                                    is SongItem -> if (offlineMode) {
-                                        playFromLibrary(item)
-                                    } else {
-                                        playerConnection?.playQueue(YouTubeQueue.radio(item.toMediaMetadata()))
-                                    }
-
-                                    is AlbumItem -> navController.navigate("album/${item.id}")
-                                    is ArtistItem -> navController.navigate("artist/${item.id}")
-                                    is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-
-            if (state.recommendedSongs.isNotEmpty()) {
-                val ruleAbove = renderedSection
-                renderedSection = true
-                item(key = "song_recs_header") {
-                    ArrivingRow("song_recs_header", revealSeen) {
-                        if (ruleAbove) Spacer(modifier = Modifier.height(10.dp))
-                        SearchSectionHeader(
-                            title = stringResource(R.string.search_recommended_songs),
-                            ruleAbove = ruleAbove,
-                        )
-                    }
-                }
-                items(
-                    items = state.recommendedSongs,
-                    key = { "song_rec_${it.id}" },
-                    contentType = { "ytItem" },
-                ) { song ->
-                    ArrivingRow("song_rec_${song.id}", revealSeen) {
-                        SuggestionResultRow(
-                            item = song,
-                            onClick = {
-                                if (offlineMode) {
-                                    playFromLibrary(song)
+                                if (localOnly && item is SongItem) {
+                                    playFromLibrary(item)
                                 } else {
-                                    playerConnection?.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
+                                    openLibraryItem(item, navController, playerConnection)
                                 }
                             },
                         )
@@ -829,7 +930,9 @@ internal fun SearchActiveContent(
                 }
             }
 
-            if (state.suggestions.isEmpty() && state.items.isEmpty() && state.topMatches.isEmpty() && state.recommendedSongs.isEmpty() && people.isEmpty()) {
+            val nothingYet = answer.libraryItems.isEmpty() && answer.suggestions.isEmpty() && answer.items.isEmpty() &&
+                answer.topMatches.isEmpty() && answer.recommendedSongs.isEmpty() && people.isEmpty()
+            if (nothingYet || answer.isLoading) {
                 item(key = "suggest_loading") {
                     if (localOnly) {
                         Box(
@@ -947,13 +1050,16 @@ private fun SuggestionResultRow(
     item: CatalogItem,
     onClick: () -> Unit,
 ) {
+    val albumLabel = stringResource(R.string.item_kind_album)
+    val artistLabel = stringResource(R.string.item_kind_artist)
+    val playlistLabel = stringResource(R.string.item_kind_playlist)
     val subtitle = when (item) {
         is SongItem -> item.artists.joinToString { it.name }
-        is AlbumItem -> "Album" + (item.artists?.takeIf { it.isNotEmpty() }
+        is AlbumItem -> albumLabel + (item.artists?.takeIf { it.isNotEmpty() }
             ?.let { " • " + it.joinToString { a -> a.name } } ?: "")
 
-        is ArtistItem -> "Artist"
-        is PlaylistItem -> "Playlist" + (item.author?.name?.let { " • $it" } ?: "")
+        is ArtistItem -> artistLabel
+        is PlaylistItem -> playlistLabel + (item.author?.name?.let { " • $it" } ?: "")
     }
 
     Row(

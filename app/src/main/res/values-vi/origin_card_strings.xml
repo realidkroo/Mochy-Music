@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- vivo's music card (OriginOS lock screen and Atomic Island): what its lists say when there's nothing in them -->
+    <string name="origin_card_queue_empty">Không có gì trong hàng đợi</string>
+    <string name="origin_card_queue_empty_hint">Phát gì đó trong Mochy</string>
+    <string name="origin_card_liked_empty">Chưa có bài hát đã thích</string>
+    <string name="origin_card_liked_empty_hint">Bài hát bạn thích trong Mochy sẽ hiện ở đây</string>
+    <string name="origin_card_local_empty">Chưa có bản tải xuống</string>
+    <string name="origin_card_local_empty_hint">Bài hát bạn tải xuống trong Mochy sẽ hiện ở đây</string>
+</resources>

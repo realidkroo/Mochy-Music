@@ -2,7 +2,6 @@ package com.mochyy.mochymusic.ui.player.studio
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.PlayerBottomBarStyle
+import com.mochyy.mochymusic.ui.motion.tween
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -123,6 +123,7 @@ internal fun BarEditor(
     val currentOnBarStyle by rememberUpdatedState(onBarStyle)
     val active = studio.stage == StudioStage.BAR && studio.sheet == null
     val last = barStyles.lastIndex
+    val barTitles = barStyles.map { stringResource(it.displayNameRes) }
 
     // the camera, then the pieces flowing on to their places a beat behind it, then the outlines
     fun cz() = smoother(studio.bar.value)
@@ -276,7 +277,7 @@ internal fun BarEditor(
         ) {
             Text(stringResource(R.string.ps_studio_card_style), color = Color.White, style = studioText(StudioType.Title, FontWeight.Bold))
             AnimatedContent(
-                targetState = barStyles.getOrNull(focused)?.displayName.orEmpty(),
+                targetState = barTitles.getOrNull(focused).orEmpty(),
                 transitionSpec = {
                     (slideInVertically(tween(320)) { it } + fadeIn(tween(240))) togetherWith
                         (slideOutVertically(tween(280)) { -it } + fadeOut(tween(180)))

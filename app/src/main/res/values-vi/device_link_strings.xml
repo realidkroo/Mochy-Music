@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- device integration: the sheet that lists paired devices -->
+    <string name="devices_title">Tích hợp thiết bị</string>
+    <string name="devices_hero">Kết nối tối đa 10 thiết bị trên Wi-Fi của bạn: điện thoại khác, máy tính bảng, máy tính, TV, đầu xe hơi và nhiều hơn nữa.</string>
+    <string name="devices_mine">Thiết bị của tôi</string>
+    <string name="devices_add_more">Thêm thiết bị khác tại đây</string>
+    <string name="devices_full">Đó là 10 thiết bị, mức tối đa một điện thoại có thể giữ. Hãy hủy liên kết một thiết bị để thêm thiết bị khác.</string>
+    <string name="devices_options">Tùy chọn</string>
+    <string name="devices_control">Điều khiển</string>
+    <string name="devices_controlling_button">Đang điều khiển</string>
+    <string name="devices_device_settings">Cài đặt thiết bị</string>
+    <string name="devices_status_controlling">Đang điều khiển từ đây</string>
+    <string name="devices_status_connected_detail">Bạn có thể điều khiển lẫn nhau</string>
+    <string name="devices_stay_reachable">Luôn có thể kết nối khi chạy nền</string>
+    <string name="devices_stay_reachable_detail">Các thiết bị của bạn có thể đồng bộ, phát trực tuyến và điều khiển ngay cả khi Mochy đã đóng. Hiển thị một thông báo yên tĩnh.</string>
+    <string name="devices_in_player_menu">Hiện thiết bị của tôi trong menu trình phát</string>
+    <string name="devices_in_player_menu_detail">Phát trên chúng, xếp bài hát vào hàng đợi ở đó hoặc điều khiển chúng từ menu của trình phát</string>
+    <string name="devices_notification_title">Các thiết bị của bạn có thể kết nối tới điện thoại này</string>
+    <string name="devices_notification_text">%1$s có thể đồng bộ, phát trực tuyến và điều khiển từ đây</string>
+    <string name="devices_kind_phone">Điện thoại</string>
+    <string name="devices_kind_tablet">Máy tính bảng</string>
+    <string name="devices_kind_tv">TV</string>
+    <string name="devices_kind_car">Xe hơi</string>
+    <string name="devices_kind_computer">Máy tính</string>
+
+    <!-- one device's own sheet -->
+    <string name="devices_ok">OK</string>
+    <string name="devices_remote_control">Bật điều khiển từ xa</string>
+    <string name="devices_remote_control_tv_detail">Phát, bỏ qua và thay đổi cài đặt của nó từ điện thoại này</string>
+    <string name="devices_remote_control_phone_detail">Phát, bỏ qua và thay đổi cài đặt lẫn nhau từ một trong hai điện thoại</string>
+    <string name="devices_remote_control_computer_detail">Phát, bỏ qua và thay đổi cài đặt lẫn nhau từ điện thoại này hoặc máy tính</string>
+    <string name="devices_auto_control">Tự điều khiển khi kết nối</string>
+    <string name="devices_auto_control_detail">Ngay khi Mochy mở trên đó, điện thoại này sẽ trở thành điều khiển từ xa của nó</string>
+    <string name="devices_stream_local">Phát trực tuyến nội dung cục bộ từ thiết bị này</string>
+    <string name="devices_stream_local_detail">Các bản tải xuống và tệp bài hát của bạn phát trên đó trực tiếp từ điện thoại này</string>
+    <string name="devices_override_library">Ghi đè thư viện thiết bị</string>
+    <string name="devices_override_library_detail">Thư viện của nó được thay bằng thư viện của điện thoại này và luôn được giữ đồng bộ</string>
+    <string name="devices_sync_now">Đồng bộ ngay</string>
+    <string name="devices_sync_asked">%1$s đang nhận thư viện mới nhất của bạn</string>
+    <string name="devices_unlink_question">Hủy liên kết %1$s? Thiết bị đó sẽ giữ những gì đã có.</string>
+
+    <!-- adding a device -->
+    <string name="devices_add_title">Thêm thiết bị</string>
+    <string name="devices_pairing_code">Mã chế độ ghép đôi</string>
+    <string name="devices_detected">Đã phát hiện</string>
+    <string name="devices_looking">Đang tìm thiết bị…</string>
+    <string name="devices_looking_detail">Mở Thêm thiết bị trên điện thoại khác, hoặc trong Tích hợp thiết bị của Mochy trên máy tính, hoặc trang điện thoại trong Mochy trên TV</string>
+    <string name="devices_connect">Kết nối</string>
+    <string name="devices_or">Hoặc</string>
+    <string name="devices_enter_code">Nhập mã</string>
+    <string name="devices_enter_code_none">Chưa có gì ở chế độ ghép đôi trên Wi-Fi này. Hãy mở chế độ đó trên thiết bị kia trước.</string>
+    <string name="devices_pair_detail">Nhập mã mà %1$s hiển thị</string>
+    <string name="devices_paired_with">Đã ghép đôi với %1$s</string>
+    <string name="devices_wrong_code">Mã đó không khớp. Hãy kiểm tra màn hình kia và thử lại.</string>
+    <string name="devices_pair_full">Một trong hai đã có 10 thiết bị. Hãy hủy liên kết một thiết bị trước.</string>
+    <string name="devices_pair_failed">Không kết nối được. Hãy chắc chắn cả hai dùng chung Wi-Fi.</string>
+    <string name="devices_pair_outdated">Thiết bị đó chạy Mochy cũ hơn. Hãy cập nhật rồi thử lại mã</string>
+
+    <!-- remote control mode -->
+    <string name="remote_controlling">Đang điều khiển %1$s</string>
+    <string name="remote_stop">Ngừng điều khiển</string>
+    <string name="remote_playing">Đang phát</string>
+    <string name="remote_paused">Đã tạm dừng</string>
+    <string name="remote_connecting">Đang hỏi đang phát gì…</string>
+    <string name="remote_unreachable">Không kết nối được lúc này. Mochy có đang mở trên đó không?</string>
+    <string name="remote_up_next">Tiếp theo</string>
+    <string name="remote_hand_over">Phát hàng đợi của điện thoại này trên %1$s</string>
+    <string name="remote_queued_on">Đã thêm vào hàng đợi trên %1$s</string>
+    <string name="remote_like">Thích</string>
+    <string name="remote_add_to_playlist">Thêm vào danh sách phát</string>
+    <string name="remote_previous">Bài trước</string>
+    <string name="remote_play_pause">Phát hoặc tạm dừng</string>
+    <string name="remote_next">Bài tiếp</string>
+    <string name="remote_volume_down">Giảm âm lượng</string>
+    <string name="remote_volume_up">Tăng âm lượng</string>
+    <string name="remote_remove_from_queue">Xóa khỏi hàng đợi</string>
+    <string name="remote_settings_on">Cài đặt trên %1$s</string>
+    <string name="remote_settings_loading">Đang lấy cài đặt của thiết bị…</string>
+    <string name="remote_settings_failed">Không lấy được cài đặt của thiết bị. Hãy chắc chắn Mochy đang mở ở đó và cho phép điện thoại này điều khiển.</string>
+    <string name="remote_settings_retry">Thử lại</string>
+    <string name="remote_setting_failed">Không thể thay đổi mục đó trên %1$s</string>
+    <string name="remote_seconds">%1$d giây</string>
+    <string name="remote_settings_follow">Trong lúc bạn điều khiển %1$s, các cài đặt bạn thay đổi ở đây cũng thay đổi ở đó.</string>
+
+    <!-- the settings a controlling phone sees, sent by the device that has them -->
+    <string name="link_section_playback">Phát lại</string>
+    <string name="link_section_audio_lab">Audio Lab</string>
+    <string name="link_section_youtube">YouTube</string>
+    <string name="link_section_player">Trình phát</string>
+    <string name="link_setting_transition">Chuyển bài hát</string>
+    <string name="link_transition_off">Tắt</string>
+    <string name="link_transition_auto">Crossfade tự động</string>
+    <string name="link_transition_manual">Crossfade</string>
+    <string name="link_transition_crossmix">Crossmix</string>
+    <string name="link_setting_crossfade_length">Độ dài crossfade</string>
+    <string name="link_setting_transport_fade">Mờ dần khi phát, tạm dừng và chuyển bài</string>
+    <string name="link_setting_skip_silence">Bỏ qua khoảng lặng</string>
+    <string name="link_setting_normalize">Cân bằng âm lượng bài hát</string>
+    <string name="link_setting_autoplay">Tiếp tục phát bài hát tương tự</string>
+    <string name="link_setting_eq">Bộ chỉnh âm</string>
+    <string name="link_setting_eq_preset">Đường cong bộ chỉnh âm</string>
+    <string name="link_setting_loudness">Tăng độ lớn âm</string>
+    <string name="link_setting_reverb">Reverb</string>
+    <string name="link_setting_spatial">Âm thanh không gian</string>
+    <string name="link_setting_speed">Tốc độ</string>
+    <string name="link_speed_times">%1$s×</string>
+    <string name="link_setting_audio_quality">Chất lượng âm thanh</string>
+    <string name="link_quality_auto">Tự động</string>
+    <string name="link_quality_high">Cao</string>
+    <string name="link_quality_medium">Trung bình</string>
+    <string name="link_quality_low">Thấp</string>
+    <string name="link_setting_video_quality">Chất lượng video</string>
+    <string name="link_video_lines">%1$dp</string>
+    <string name="link_setting_studio_for_videos">Phát bản phòng thu của video ca nhạc</string>
+    <string name="link_setting_data_saver">Tiết kiệm dữ liệu</string>
+    <string name="link_setting_player_style">Giao diện trình phát</string>
+    <string name="link_section_now_playing">Đang phát</string>
+    <string name="link_setting_pause_on_mute">Tạm dừng khi tắt tiếng</string>
+    <string name="link_setting_remember_state">Ghi nhớ hàng đợi</string>
+    <string name="link_setting_keep_shuffle">Giữ trộn bài bật</string>
+    <string name="link_setting_hide_explicit">Ẩn bài hát có nội dung nhạy cảm</string>
+    <string name="link_setting_lyrics_blur">Làm mờ các dòng lời bài hát xa hơn</string>
+    <string name="link_setting_animated_covers">Ảnh bìa động</string>
+    <string name="link_setting_animated_covers_best">Ảnh bìa động sắc nét nhất</string>
+    <string name="link_setting_video_background">Video ca nhạc phía sau trình phát</string>
+    <string name="remote_menu_song_details">Chi tiết bài hát</string>
+    <string name="remote_menu_youtube_video">Video YouTube</string>
+    <string name="remote_menu_high_quality_covers">Ảnh bìa chất lượng cao</string>
+</resources>

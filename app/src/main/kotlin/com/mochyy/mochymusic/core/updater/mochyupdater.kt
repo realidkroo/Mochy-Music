@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -60,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import com.mochyy.mochymusic.core.updater.downloadmanager.UpdateDownloadWorker
 import com.mochyy.mochymusic.core.updater.downloadmanager.DownloadNotificationManager
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -313,7 +313,7 @@ fun UpdateScreen(navController: NavHostController) {
                                                         downloadedFile = null
                                                         downloadProgress = 0f
                                                         scope.launch {
-                                                            snackbarHostState.showSnackbar("Update signature verification failed")
+                                                            snackbarHostState.showSnackbar(context.getString(R.string.s3_update_signature_failed))
                                                         }
                                                     }
                                                 }
@@ -490,7 +490,7 @@ fun UpdateScreen(navController: NavHostController) {
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(8.dp)
-                                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                                                    .clip(RoundedCornerShape(4.dp)),
                                                 color = MaterialTheme.colorScheme.primary,
                                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                             )
@@ -499,7 +499,7 @@ fun UpdateScreen(navController: NavHostController) {
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(8.dp)
-                                                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp)),
+                                                    .clip(RoundedCornerShape(4.dp)),
                                                 color = MaterialTheme.colorScheme.primary,
                                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                             )
@@ -699,7 +699,7 @@ suspend fun checkForUpdate(
 
                 val changelogList = mutableListOf<ChangelogSection>()
                 val headCommit = nightlyRunObject.optJSONObject("head_commit")
-                val commitMessage = headCommit?.optString("message") ?: "New features and bug fixes"
+                val commitMessage = headCommit?.optString("message") ?: context.getString(R.string.s3_update_new_features)
 
                 val subjectLine = commitMessage.lineSequence().firstOrNull { it.isNotBlank() } ?: commitMessage
                 changelogList.add(ChangelogSection(context.getString(R.string.changelog), listOf(subjectLine)))
@@ -708,7 +708,16 @@ suspend fun checkForUpdate(
                 val apkDownloadUrl = "https://nightly.link/realidkroo/Mochy-Music/workflows/nightly.yml/main/mochy-gms-nightly.zip"
 
                 withContext(Dispatchers.Main) {
-                    onSuccess(displayTag, true, changelogList, "~30", formattedReleaseDate, "Bleeding-edge nightly build from main branch.", null, apkDownloadUrl)
+                    onSuccess(
+                        displayTag,
+                        true,
+                        changelogList,
+                        "~30",
+                        formattedReleaseDate,
+                        context.getString(R.string.s3_update_nightly_description),
+                        null,
+                        apkDownloadUrl,
+                    )
                 }
                 return@withContext
             }

@@ -168,8 +168,9 @@ private val cornerShapes = HashMap<Int, CornerBasedShape>()
 private fun editorCornerShape(radiusPx: Float): CornerBasedShape {
     // a square theme's shape is one shared object anyway, and caching it would keep it after the theme goes
     if (LookShapes.square) return RoundedCornerShape(0)
-    val key = radiusPx.roundToInt()
-    return cornerShapes.getOrPut(key) { RoundedCornerShape(key.toFloat()) }
+    // kept by the corner it ends up with, so the rounding slider never brings back an old one
+    val key = (radiusPx * LookShapes.roundness).roundToInt()
+    return cornerShapes.getOrPut(key) { androidx.compose.foundation.shape.RoundedCornerShape(key.toFloat()) }
 }
 
 // back, and "Styles" with the style in view under it, sliding down from above like the real header
@@ -203,7 +204,7 @@ private fun EditorHeader(statusTop: Dp, progress: () -> Float) {
         }
         Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.ps_studio_styles), color = Color.White, style = studioText(StudioType.Title, FontWeight.Bold))
-            Text(PlayerStyle.FLAGSHIP.selectorName, color = Color.White.copy(alpha = 0.6f), style = studioText(StudioType.Subtitle, FontWeight.Medium))
+            Text(stringResource(PlayerStyle.FLAGSHIP.selectorNameRes), color = Color.White.copy(alpha = 0.6f), style = studioText(StudioType.Subtitle, FontWeight.Medium))
         }
     }
 }

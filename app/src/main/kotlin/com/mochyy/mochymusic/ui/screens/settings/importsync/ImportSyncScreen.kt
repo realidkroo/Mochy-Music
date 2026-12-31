@@ -39,6 +39,7 @@ fun ImportSyncScreen(
 ) {
     val progress by viewModel.importProgress.collectAsState()
     val exportMessage by viewModel.exportMessage.collectAsState()
+    val exporting by viewModel.exporting.collectAsState()
     val signedIn = rememberYouTubeSignedIn()
     val sheets = LocalZoomOutOverlayState.current
     val devices = rememberDevicesLink()
@@ -93,7 +94,13 @@ fun ImportSyncScreen(
                 style = SettingsGroupStyle.Grouped,
                 items = listOf(
                     SettingsItem(
-                        title = { Text(if (progress.isRunning) "See progress" else "See results") },
+                        title = {
+                            Text(
+                                stringResource(
+                                    if (progress.isRunning) R.string.import_sync_see_progress else R.string.import_sync_see_results
+                                )
+                            )
+                        },
                         icon = painterResource(R.drawable.playlist_play),
                         iconShape = CircleShape,
                         onClick = { navController.navigate(ImportProgressRoute) { launchSingleTop = true } },
@@ -156,14 +163,13 @@ fun ImportSyncScreen(
     }
 
     exportMessage?.let { message ->
-        val working = message == "Exporting…"
         DefaultDialog(
-            onDismiss = { if (!working) viewModel.clearExportMessage() },
+            onDismiss = { if (!exporting) viewModel.clearExportMessage() },
             buttons = {
-                if (!working) TextButton(onClick = viewModel::clearExportMessage) { Text(stringResource(R.string.import_sync_btn_ok)) }
+                if (!exporting) TextButton(onClick = viewModel::clearExportMessage) { Text(stringResource(R.string.import_sync_btn_ok)) }
             },
         ) {
-            Text(if (working) stringResource(R.string.import_sync_exporting) else message, style = MaterialTheme.typography.bodyLarge)
+            Text(if (exporting) stringResource(R.string.import_sync_exporting) else message, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

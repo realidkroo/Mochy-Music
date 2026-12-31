@@ -76,6 +76,7 @@ internal object TransferArchive {
         "listening_signals" to "listening_signals",
         "not_recommended" to com.mochyy.mochymusic.utils.NotRecommended.PREFS_NAME,
         "ai_artists" to com.mochyy.mochymusic.utils.AiMusicFilter.PREFS_NAME,
+        "blocked_artists" to com.mochyy.mochymusic.utils.BlockedArtists.PREFS_NAME,
         "source_modules" to "source_modules",
         "display" to "mochy_settings",
         "mixer" to "mixer",

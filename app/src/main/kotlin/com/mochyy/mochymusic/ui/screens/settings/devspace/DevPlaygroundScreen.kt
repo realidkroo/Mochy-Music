@@ -28,7 +28,7 @@ const val DevPlaygroundRoute = "developer_playground"
 fun DevPlaygroundScreen(navController: NavController) {
     val stats by DevSpaceRepository.current.collectAsState()
     val loading by DevSpaceRepository.loading.collectAsState()
-    val error by DevSpaceRepository.error.collectAsState()
+    val errorRes by DevSpaceRepository.error.collectAsState()
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(reload) { DevSpaceRepository.refresh(BuildConfig.BUILD_TIME_MILLIS, force = reload > 0) }
     val settled = stats != null || !loading
@@ -60,7 +60,7 @@ fun DevPlaygroundScreen(navController: NavController) {
                     ),
                 settled = settled,
             )
-            RepoIssuesSection(stats = stats, loading = loading, error = error, onRetry = { reload++ })
+            RepoIssuesSection(stats = stats, loading = loading, errorRes = errorRes, onRetry = { reload++ })
             Spacer(Modifier.height(6.dp))
             CategoryBubble(
                 title = stringResource(R.string.dev_experimental_settings_bubble),

@@ -123,7 +123,7 @@ fun CachePlaylistScreen(
     val filteredSongs = remember(sortedSongs, query.text) {
         val q = query.text.trim()
         if (q.isEmpty()) sortedSongs else sortedSongs.filter { song ->
-            song.title.contains(q, true) || song.artists.any { it.name.contains(q, true) }
+            song.matchesMetadata(q)
         }
     }
     LaunchedEffect(filteredSongs) {
@@ -132,6 +132,7 @@ fun CachePlaylistScreen(
 
     val totalSeconds = remember(sortedSongs) { sortedSongs.sumOf { it.song.duration } }
     val featuredArtists = rememberFeaturedArtists(sortedSongs, { sortedSongs.flatMap { it.artists } }, id = { it.id }, name = { it.name })
+    val downloadUtil = com.mochyy.mochymusic.LocalDownloadUtil.current
     val downloadState = rememberSongsDownloadState(remember(sortedSongs) { sortedSongs.map { it.song.id } })
     val isThisQueue = queueTitle == title
 
@@ -153,16 +154,16 @@ fun CachePlaylistScreen(
         onShuffleClick = { play(shuffled = true) },
         query = query,
         onQueryChange = { query = it },
-        searchPlaceholder = "Search cached songs",
+        searchPlaceholder = stringResource(R.string.ui_search_cached_songs),
         onBackClick = { navController.navigateUp() },
         onBackLongClick = { navController.backToMain() },
-        creator = "mochy",
+        creator = stringResource(R.string.app_name),
         onMoreClick = {
             menuState.show {
                 CachePlaylistMenu(
                     downloadState = downloadState,
                     onQueue = { playerConnection.addToQueue(sortedSongs.map { it.toMediaItem() }) },
-                    onDownload = { toggleSongsDownload(context, sortedSongs, downloadState) },
+                    onDownload = { toggleSongsDownload(downloadUtil, sortedSongs, downloadState) },
                     onDismiss = menuState::dismiss,
                 )
             }

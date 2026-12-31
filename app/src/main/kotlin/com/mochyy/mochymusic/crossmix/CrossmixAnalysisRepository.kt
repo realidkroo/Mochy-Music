@@ -35,6 +35,8 @@ import kotlin.math.roundToInt
 @OptIn(ExperimentalCoroutinesApi::class)
 class CrossmixAnalysisRepository(
     private val context: Context,
+    /** the crossmix pack listening instead of the built-in network, null when there is none */
+    private val engine: () -> CrossmixEngine? = { null },
     private val dataSourceFactory: () -> DataSource.Factory,
 ) {
     // bounded memory cache because every analysis is already persisted on disk
@@ -43,6 +45,8 @@ class CrossmixAnalysisRepository(
     private val bpmCache = android.util.LruCache<String, Int>(2048)
     private val inFlight = ConcurrentHashMap<String, Pending>()
     private val failures = ConcurrentHashMap<String, String>()
+    // reading the weights takes a moment, so it waits for the first song that needs them
+    private val beatNet by lazy { context.assets.open(BeatNetFile).use(BeatNet::read) }
     private val cacheDir = File(context.cacheDir, "crossmix-analysis-v2").also { it.mkdirs() }
 
     // core timeout lets idle analysis workers exit after thirty seconds instead of staying resident forever so it wont overload things like indonesian president fuhkin does
@@ -93,6 +97,13 @@ class CrossmixAnalysisRepository(
         failures.clear()
     }
 
+    /** another listener took over, so what the last one heard leaves memory; its files stay for when it comes back */
+    fun forgetHeard() {
+        memory.evictAll()
+        bpmCache.evictAll()
+        failures.clear()
+    }
+
     /** wholeTrack reads the playing song whole, otherwise only its head; forEditor is the transition editor waiting, on faster threads with [onPartial] getting the wave so far */
     suspend fun analyze(
         item: MediaItem,
@@ -113,7 +124,7 @@ class CrossmixAnalysisRepository(
         val cacheKey = item.localConfiguration?.customCacheKey?.takeIf { it.isNotBlank() } ?: mediaId
         usable(memory.get(mediaId), wholeTrack)?.let { return it }
 
-        val key = "$mediaId|$wholeTrack"
+        val key = "$mediaId|$wholeTrack|${engineKey()}"
         // start only once it's in the map, so a quick finish can't remove itself first and leave a stale result for later callers
         val pending = inFlight.getOrPut(key) {
             val partial = MutableStateFlow<TrackAnalysis?>(null)
@@ -121,13 +132,13 @@ class CrossmixAnalysisRepository(
                 val progress = Progress()
                 val timeoutMs = when {
                     forEditor -> EditorTimeoutMs
-                    wholeTrack -> 60_000L
-                    else -> 40_000L
-                }
+                    wholeTrack -> WholeTimeoutMs
+                    else -> HeadTimeoutMs
+                } + if (engine() == null) 0L else PackExtraMs
                 try {
                     usable(read(mediaId), wholeTrack)?.also { memory.put(mediaId, it); failures.remove(mediaId) }
                         ?: (
-                            withTimeoutOrNull(timeoutMs) { decodeAndAnalyze(uri, cacheKey, wholeTrack, progress, partial) }
+                            withTimeoutOrNull(timeoutMs) { newAnalyzer().use { decodeAndAnalyze(it, uri, cacheKey, wholeTrack, progress, partial) } }
                                 ?: null.also {
                                     failures[mediaId] = "timed out after ${timeoutMs / 1_000} s with " +
                                         "${progress.decodedUs / 1_000_000} s of audio decoded"
@@ -138,7 +149,8 @@ class CrossmixAnalysisRepository(
                                 "Crossmix",
                                 "analysed $mediaId: ${analysis.analyzedMs / 1_000} s of audio in " +
                                     "${(System.currentTimeMillis() - progress.startedAt) / 1_000} s, " +
-                                    "bpm ${analysis.bpm}, ${analysis.beatsMs.size} beats, complete=${analysis.complete}",
+                                    "bpm ${analysis.bpm}, ${analysis.beatsMs.size} beats, complete=${analysis.complete}, " +
+                                    "heard by ${analysis.heardBy.ifEmpty { "mochy" }}",
                             )
                             keep(mediaId, analysis)
                         }
@@ -172,11 +184,15 @@ class CrossmixAnalysisRepository(
 
     /** keeps an analysis made elsewhere from the same song (the audio analysis sheet reads it whole too) */
     fun keep(mediaId: String, analysis: TrackAnalysis) {
-        // a whole-track result answers head requests too; never overwrite it with less
-        if (memory.get(mediaId)?.complete == true && !analysis.complete) return
-        memory.put(mediaId, analysis)
-        bpmCache.put(mediaId, reliableBpmOf(analysis) ?: NoBpm)
-        write(mediaId, analysis)
+        // a song read before the listener changed is still worth its file, but it isn't what this one hears
+        if (analysis.askedOf == engineKey()) {
+            // a whole-track result answers head requests too; never overwrite it with less
+            if (memory.get(mediaId)?.complete == true && !analysis.complete) return
+            memory.put(mediaId, analysis)
+            bpmCache.put(mediaId, reliableBpmOf(analysis) ?: NoBpm)
+        }
+        // when the pack missed a song, the built-in answer never replaces a fuller one it already has on disk
+        if (analysis.complete || analysis.heardBy == engineKey()) write(mediaId, analysis)
     }
 
     private fun liftQuietThread(waiting: Boolean) {
@@ -222,12 +238,19 @@ class CrossmixAnalysisRepository(
             val bpm = input.readFloat().takeUnless { it.isNaN() } ?: return null
             val bpmConfidence = input.readFloat()
             val beatsCount = input.readInt()
-            if (bpm.isFinite() && bpmConfidence >= 0.35f && beatsCount >= 16) bpm.roundToInt() else null
+            if (bpm.isFinite() && bpmConfidence >= MinBeatConfidence && beatsCount >= MinBeats) bpm.roundToInt() else null
         }
     }.getOrNull()
 
     /** why the last analysis of mediaId came back empty, if it did */
     fun lastFailure(mediaId: String): String? = failures[mediaId]
+
+    /** the built-in listener on its own, for the analysis sheet: a pack's models would keep someone waiting at 100%; call it off the main thread */
+    fun quickAnalyzer() = StreamingTrackAnalyzer(beatNet)
+
+    private fun newAnalyzer() = StreamingTrackAnalyzer(beatNet, engine())
+
+    private fun engineKey(): String = engine()?.key.orEmpty()
 
     private class Progress {
         val startedAt = System.currentTimeMillis()
@@ -239,21 +262,21 @@ class CrossmixAnalysisRepository(
         analysis?.takeIf { !wholeTrack || it.complete }
 
     private suspend fun decodeAndAnalyze(
+        analyzer: StreamingTrackAnalyzer,
         uri: Uri,
         mediaId: String,
         wholeTrack: Boolean,
         progress: Progress,
         partial: MutableStateFlow<TrackAnalysis?>,
     ): TrackAnalysis {
-        val analyzer = StreamingTrackAnalyzer()
         val limitUs = if (wholeTrack) MaxTrackMs * 1_000L else HeadMs * 1_000L
-        val resampler = MonoResampler()
+        val downmix = Downmix(analyzer)
         var totalMs = 0L
         val outcome = StreamPcmDecoder.decode(
             dataSourceFactory(), uri, mediaId, limitUs,
             onDuration = { durationUs -> totalMs = minOf(durationUs, limitUs) / 1_000L },
         ) { pcm, channels, sampleRate, presentationUs ->
-            resampler.push(pcm, channels, sampleRate, analyzer)
+            downmix.push(pcm, channels, sampleRate)
             progress.decodedUs = presentationUs
             // the wave so far, only while the editor is watching it fill in
             val now = android.os.SystemClock.uptimeMillis()
@@ -262,6 +285,7 @@ class CrossmixAnalysisRepository(
                 analyzer.preview(totalMs)?.let { partial.value = it }
             }
         }
+        downmix.finish()
         val lastPresentationUs = outcome.lastPresentationUs
         val durationUs = outcome.durationUs
         val wholeStream = outcome.reachedEnd && (durationUs <= 0L || lastPresentationUs >= durationUs - 3_000_000L)
@@ -302,12 +326,13 @@ class CrossmixAnalysisRepository(
                 ),
                 vocal = input.readFloatArray(),
                 waveform = input.readFloatArray(),
+                beatStrength = input.readFloatArray(),
             ).takeIf { analysis -> analysis.barBeats.all { it in analysis.beatsMs.indices } }
         }
     }.getOrNull()
 
     private fun write(mediaId: String, analysis: TrackAnalysis) = runCatching {
-        val target = cacheFile(mediaId)
+        val target = cacheFile(mediaId, analysis.heardBy)
         val temp = File(target.parentFile, target.name + ".tmp")
         DataOutputStream(BufferedOutputStream(temp.outputStream())).use { out ->
             out.writeInt(CacheVersion)
@@ -332,6 +357,7 @@ class CrossmixAnalysisRepository(
             out.writeBoolean(analysis.vibe.minor)
             out.writeFloatArray(analysis.vocal)
             out.writeFloatArray(analysis.waveform)
+            out.writeFloatArray(analysis.beatStrength)
         }
         // written whole, then swapped in: a crash mid-write can't leave a half file to misread
         temp.renameTo(target)
@@ -348,8 +374,10 @@ class CrossmixAnalysisRepository(
         }
     }
 
-    private fun cacheFile(mediaId: String): File {
-        val digest = MessageDigest.getInstance("SHA-256").digest(mediaId.toByteArray())
+    // every listener keeps its own file per song, the built-in one under the plain id
+    private fun cacheFile(mediaId: String, heardBy: String = engineKey()): File {
+        val name = if (heardBy.isEmpty()) mediaId else "$mediaId|$heardBy"
+        val digest = MessageDigest.getInstance("SHA-256").digest(name.toByteArray())
         val hex = CharArray(digest.size * 2)
         for (i in digest.indices) {
             val b = digest[i].toInt() and 0xFF
@@ -379,8 +407,9 @@ class CrossmixAnalysisRepository(
     }
 
     private companion object {
-        // 3: one-chunk streams. 4: voice curve. 5: bars & sections. 6: 8 Hz waveform. 7: 32 Hz high-contrast waveform for Mix It
-        const val CacheVersion = 7
+        // 3: one-chunk streams. 4: voice curve. 5: bars & sections. 6: 8 Hz waveform. 7: 32 Hz high-contrast waveform for Mix It. 8: beats, bars and keys heard anew, how clear each beat was
+        const val CacheVersion = 8
+        const val BeatNetFile = "crossmix/beats.weights"
         const val MaxCachedArray = 200_000
         const val NoBpm = -1
         val HexChars = "0123456789abcdef".toCharArray()
@@ -389,42 +418,46 @@ class CrossmixAnalysisRepository(
         const val MaxTrackMs = 15 * 60_000L
         // nice 4: under the ui and audio threads, but out of the background group, so it runs on the big cores
         const val EditorPriority = 4
+        // a slow phone can take half a minute over one song, and it starts minutes before the mix needs it
+        const val WholeTimeoutMs = 120_000L
+        const val HeadTimeoutMs = 90_000L
         // a long song over a slow connection can take minutes to come down whole
         const val EditorTimeoutMs = 4 * 60_000L
+        // a pack's bigger models run after the song is read, on the same quiet thread
+        const val PackExtraMs = 4 * 60_000L
         const val PreviewEveryMs = 700L
     }
 }
 
-/** downmixes pcm 16 to mono and resamples it to the analyser's rate, carrying phase between calls */
-private class MonoResampler {
-    private val out = FloatArray(8_192)
+/** folds pcm 16 down to mono on its way to the analyser */
+private class Downmix(private val analyzer: StreamingTrackAnalyzer) {
     private var samples = ShortArray(0)
-    private var count = 0
-    private var position = 0.0
-    private var previous = 0f
+    private var resampler: MonoResampler? = null
+    private var rate = 0
 
-    fun push(pcm: java.nio.ShortBuffer, channels: Int, inputRate: Int, analyzer: StreamingTrackAnalyzer) {
-        val step = inputRate.toDouble() / StreamingTrackAnalyzer.SampleRate
+    fun push(pcm: java.nio.ShortBuffer, channels: Int, inputRate: Int) {
         val frames = pcm.remaining() / channels
         val total = frames * channels
         if (total <= 0) return
         if (samples.size < total) samples = ShortArray(total)
         pcm.get(samples, 0, total)
-        val invScale = 1f / (32_768f * channels)
-        var idx = 0
+        // the format is only known for sure once sound comes through
+        if (inputRate != rate) {
+            resampler?.finish()
+            resampler = MonoResampler(inputRate, analyzer)
+            rate = inputRate
+        }
+        val into = resampler ?: return
+        val scale = 1f / (32_768f * channels)
+        var at = 0
         for (frame in 0 until frames) {
             var sum = 0
-            for (c in 0 until channels) sum += samples[idx++]
-            val current = sum * invScale
-            // emit every output sample that falls between the previous input sample and this one
-            while (position <= 1.0) {
-                out[count++] = previous + (current - previous) * position.toFloat()
-                if (count == out.size) { analyzer.feed(out, count); count = 0 }
-                position += step
-            }
-            position -= 1.0
-            previous = current
+            for (c in 0 until channels) sum += samples[at++]
+            into.push(sum * scale)
         }
-        if (count > 0) { analyzer.feed(out, count); count = 0 }
+    }
+
+    fun finish() {
+        resampler?.finish()
     }
 }

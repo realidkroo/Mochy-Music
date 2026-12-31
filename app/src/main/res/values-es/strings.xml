@@ -226,7 +226,7 @@
     <string name="enable_proxy">Activar «proxy»</string>
     <string name="proxy_type">Tipo de «proxy»</string>
     <string name="proxy_url">URL del «proxy»</string>
-    <string name="restart_to_take_effect">Reinicie para aplicar los cambios</string>
+    <string name="restart_to_take_effect">Reinicia para aplicar los cambios</string>
     <string name="player_and_audio">Reproductor y sonido</string>
     <string name="audio_quality">Calidad de sonido</string>
     <string name="audio_quality_auto">Automática</string>
@@ -279,7 +279,7 @@
     <string name="backup_create_failed">No se ha podido crear la copia de seguridad</string>
     <string name="restore_failed">Error al restaurar la copia de seguridad</string>
     <string name="discord_integration">Integración con Discord</string>
-    <string name="discord_information">mochy utiliza la biblioteca KizzyRPC para establecer el estado de su cuenta de Discord. Esto implica el uso de la conexión Discord Gateway, lo que podría considerarse una violación de las condiciones del servicio de Discord. Sin embargo, no se conocen casos de cuentas de usuario suspendidas por este motivo. Úselo bajo su propio riesgo.\n\nmochy solo extraerá su ficha; todo lo demás se almacena localmente.</string>
+    <string name="discord_information">Mochy usa la biblioteca KizzyRPC para establecer el estado de tu cuenta de Discord. Esto implica usar la conexión Discord Gateway, lo que podría considerarse una violación de los términos de servicio de Discord. Sin embargo, no se conocen casos de cuentas suspendidas por este motivo. Úsalo bajo tu propio riesgo.\n\nMochy solo extraerá tu token; todo lo demás se guarda localmente.</string>
     <string name="dismiss">Descartar</string>
     <string name="options">Opciones</string>
     <string name="preview">Vista previa</string>
@@ -313,8 +313,8 @@
     <string name="lyrics_thumbnail_play_pause">Mostrar reproducir/pausar en la miniatura</string>
     <string name="lyrics_thumbnail_play_pause_desc">Muestra un botón de reproducir/pausar sobre la miniatura de la canción en la letra a pantalla completa</string>
     <plurals name="n_apk_found">
-        <item quantity="zero">No APKs found</item>
         <item quantity="one">Se encontró %d APK</item>
+        <item quantity="many">Se encontraron %d APK</item>
         <item quantity="other">Se encontraron %d APK</item>
     </plurals>
     <string name="playlist_sync_failed">No se pudo conectar con YouTube para sincronizar esta lista. Tus canciones siguen aquí, inténtalo de nuevo en un momento.</string>
@@ -330,6 +330,7 @@
     <string name="sleep_timer_quick_set">Ajuste rápido</string>
     <plurals name="sleep_timer_preset_minutes">
         <item quantity="one">%d min</item>
+        <item quantity="many">%d min</item>
         <item quantity="other">%d min</item>
     </plurals>
     <string name="sleep_timer_preset_hour">1 h</string>
@@ -342,7 +343,7 @@
     <string name="sleep_timer_set_custom">Establecer %1$s</string>
     <string name="sleep_timer_end_after_song">Terminar después de esta canción</string>
     <string name="sleep_timer_cancel">CANCELAR TEMPORIZADOR</string>
-    <string name="sleep_timer_paused_left">en pausa, quedan %1$s</string>
+    <string name="sleep_timer_paused_left">En pausa, quedan %1$s</string>
     <string name="no_internet_next_on_phone">Sin internet, así que aquí tienes la siguiente canción guardada en tu teléfono</string>
     <string name="error_bot_check">YouTube pide ahora una verificación antirobots a esta red. Inténtalo de nuevo en unos minutos, cambia entre Wi-Fi y datos móviles o inicia sesión en tu cuenta de YouTube.</string>
     <string name="error_premium_only_login">YouTube solo reproduce esta canción para miembros de Music Premium. Inicia sesión con una cuenta Premium para reproducirla.</string>
@@ -456,4 +457,9 @@
     <string name="mixit_clear_all">Restablecer las %1$d transiciones personalizadas</string>
     <string name="mixit_clear_all_confirm">Toca otra vez para restablecer las %1$d transiciones personalizadas</string>
     <string name="mixit_need_two_songs">Añade al menos 2 canciones para personalizar las transiciones</string>
+    <string name="error_provider_refused">%1$s rechazó esta canción. Si sigue ocurriendo, cierra sesión en %1$s e inicia sesión de nuevo.</string>
+    <string name="error_no_stream_signed_in">%1$s no envió esta canción. Si sigue ocurriendo, cierra sesión en tu cuenta allí e inicia sesión de nuevo.</string>
+    <string name="error_no_stream_from">%1$s no envió esta canción. Inténtalo de nuevo en un momento.</string>
+    <string name="settings_section_streaming">Resolvedor de enlaces de streaming</string>
+    <string name="error_stream_unavailable_song_title">No se pudo reproducir “%1$s”</string>
 </resources>

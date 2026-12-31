@@ -17,6 +17,7 @@ class CatalogTrack(
     val album: String? = null,
     val durationMs: Long? = null,
     val isrc: String? = null,
+    val thumbnailUrl: String? = null,
 )
 
 /** finds the catalog recording that matches a track query across diacritics, featuring tags, punctuation, and version edits */
@@ -86,7 +87,7 @@ object TrackMatcher {
     fun core(title: String): String {
         var t = foldText(title)
         t = t.replace(Regex("""[(\[](?:feat|ft|featuring|with|prod)\.?\s[^)\]]*[)\]]"""), " ")
-        t = t.replace(Regex("""\s[-–—]\s.*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv|m/v|hd|4k|hq|topic)\b.*$"""), " ")
+        t = t.replace(Regex("""\s[-–\u2014]\s.*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv|m/v|hd|4k|hq|topic)\b.*$"""), " ")
         t = t.replace(Regex("""[(\[][^)\]]*\b(?:remaster(?:ed)?|official|video|audio|lyrics?|visuali[sz]er|mv|m/v|explicit|clean|hd|4k|hq|bonus\s+track|deluxe(?:\s+edition)?)\b[^)\]]*[)\]]"""), " ")
         t = t.replace(Regex("""\b(?:feat|ft|featuring)\.?\s.*$"""), " ")
         return words(t).joinToString(" ")
@@ -95,7 +96,8 @@ object TrackMatcher {
     /** strips accents, converts fullwidth chars, and folds case so international artist and title names match reliably */
     fun foldText(text: String): String {
         val nfkd = Normalizer.normalize(text, Normalizer.Form.NFKD)
-        val noMarks = combiningMarks.replace(nfkd, "")
+        // put back together after the accents are gone, or korean stays in loose letters and japanese loses its voiced sounds
+        val noMarks = Normalizer.normalize(combiningMarks.replace(nfkd, ""), Normalizer.Form.NFC)
         return noMarks
             .replace('\u2018', '\'')
             .replace('\u2019', '\'')
@@ -189,7 +191,7 @@ object TrackMatcher {
     }
 
     private fun words(text: String): List<String> =
-        text.split(Regex("""[^\p{L}\p{N}]+""")).filter { it.isNotEmpty() && it !in stopWords }
+        text.split(Regex("""[^\p{L}\p{M}\p{N}]+""")).filter { it.isNotEmpty() && it !in stopWords }
 
     private fun tokenF1(a: String, b: String): Float {
         val wa = a.split(' ').filter { it.isNotEmpty() }.toSet()

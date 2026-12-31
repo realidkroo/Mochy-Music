@@ -21,11 +21,9 @@
   };
 
   var TTL = 60 * 60 * 1000;
-  // The Android beta line. Every release whose version starts with BETA_MAJOR (10.x.x) gets its own
-  // "Beta 10" tab on the download page instead of Stable. Once a normal (non-prerelease) release
-  // with a higher major ships (11.x), the beta line has graduated: its builds fold back into Stable
-  // and the tab hides itself. To start a new beta line later, bump this number.
-  var BETA_MAJOR = 10;
+  // Mochy 10+ is the default Stable line; 8.x and earlier live under the "Old Stable" tab.
+  var STABLE_MIN_MAJOR = 10;
+  var LEGACY_MAJOR = 8;
   var GH_PROFILE_SRC = "(?:https?:\\/\\/)?(?:www\\.)?github\\.com\\/([A-Za-z0-9-]+)(?:\\/)?(?![A-Za-z0-9_/-])";
   function ghProfile(value) { return new RegExp("^" + GH_PROFILE_SRC + "$", "i").exec(String(value || "")); }
 
@@ -99,20 +97,15 @@
     var m = version(r).match(/^(\d+)\./);
     return m ? Number(m[1]) : NaN;
   }
-  function isBetaLine(r) {
-    return !!r && !isNightly(r) && majorOf(r) === BETA_MAJOR;
+  function isLegacyLine(r) {
+    if (!r || isNightly(r)) return false;
+    var maj = majorOf(r);
+    return isNaN(maj) || maj < STABLE_MIN_MAJOR;
   }
-  // the beta tab only exists until a normal release newer than the beta line is out
-  function betaRunning(list) {
-    return !(list || []).some(function (r) {
-      return r && !r.draft && !r.prerelease && majorOf(r) > BETA_MAJOR;
-    });
-  }
-  // Android releases for one channel ("stable" or "beta"), newest first, nightlies left out
-  function androidChannelList(list, ch, running) {
+  // Android releases for one channel ("stable" = 10+, "legacy" = 8 & older), newest first, nightlies left out
+  function androidChannelList(list, ch) {
     var st = stableList(list);
-    if (!running) return ch === "beta" ? [] : st;
-    return st.filter(function (r) { return ch === "beta" ? isBetaLine(r) : !isBetaLine(r); });
+    return st.filter(function (r) { return ch === "legacy" ? isLegacyLine(r) : !isLegacyLine(r); });
   }
   function sizeOf(a) {
     return a && typeof a.size === "number" ? (a.size / 1048576).toFixed(1) + " MB" : "";
@@ -217,7 +210,7 @@
       var desktopList = pair[1];
 
       if (androidList && androidList.length) {
-        var ar = latestStable(androidChannelList(androidList, "stable", betaRunning(androidList)));
+        var ar = latestStable(androidChannelList(androidList, "stable")) || latestStable(androidList);
         var aCount = totalAndroidDownloads(androidList);
         if (ar) text("homeAndroidVer", version(ar) + " Beta");
         text("homeAndroidCount", compact(aCount) + "+ Downloads");
@@ -242,15 +235,14 @@
   // 2. ANDROID DOWNLOAD PAGE (Front-page style)
   // ------------------------------------------------------------------
   function initAndroidDownload() {
-    var state = { channel: "stable", list: [], page: 1, commits: {}, loaded: false, running: true };
+    var state = { channel: "stable", list: [], page: 1, commits: {}, loaded: false };
     var stableTab = byId("channelStable");
-    var betaTab = byId("channelBeta");
+    var legacyTab = byId("channelLegacy");
     var nightlyTab = byId("channelNightly");
     var seg = document.querySelector(".rel-segmented");
-    if (betaTab) betaTab.textContent = "Beta " + BETA_MAJOR;
 
     function channelList() {
-      return androidChannelList(state.list, state.channel === "beta" ? "beta" : "stable", state.running);
+      return androidChannelList(state.list, state.channel === "legacy" ? "legacy" : "stable");
     }
 
     function currentRelease() {
@@ -258,14 +250,12 @@
     }
 
     function syncTabs() {
-      if (state.channel === "beta" && !state.running) state.channel = "stable";
-      if (betaTab) betaTab.hidden = !state.running;
       if (seg) {
-        seg.setAttribute("data-count", state.running ? "3" : "2");
+        seg.setAttribute("data-count", "3");
         seg.setAttribute("data-channel", state.channel);
       }
       if (stableTab) stableTab.setAttribute("aria-pressed", state.channel === "stable" ? "true" : "false");
-      if (betaTab) betaTab.setAttribute("aria-pressed", state.channel === "beta" ? "true" : "false");
+      if (legacyTab) legacyTab.setAttribute("aria-pressed", state.channel === "legacy" ? "true" : "false");
       if (nightlyTab) nightlyTab.setAttribute("aria-pressed", state.channel === "nightly" ? "true" : "false");
     }
 
@@ -336,14 +326,13 @@
 
     function render(data, loaded) {
       state.list = data || [];
-      state.running = betaRunning(state.list);
       syncTabs();
       var st = channelList();
       var r = currentRelease();
       var nightlyOn = state.channel === "nightly";
-      var betaOn = state.channel === "beta";
+      var legacyOn = state.channel === "legacy";
 
-      text("dlTitle", nightlyOn ? "Mochy Nightly" : (betaOn ? "Mochy Beta " + BETA_MAJOR : "Download for Android"));
+      text("dlTitle", nightlyOn ? "Mochy Nightly" : (legacyOn ? "Mochy " + LEGACY_MAJOR : "Download for Android"));
 
       if (r) {
         show("dlFallbackNote", false);
@@ -352,15 +341,15 @@
           text("dlStatVer", "#" + sha);
           text("dlStatDate", dateOf(r.published_at || (r.assets && r.assets[0] && r.assets[0].updated_at)));
           resolveCommit(r);
-        } else if (betaOn) {
-          text("dlStatVer", version(r));
+        } else if (legacyOn) {
+          text("dlStatVer", version(r) + " Old Stable");
           text("dlStatDate", dateOf(r.published_at));
         } else {
           text("dlStatVer", version(r) + " Beta");
           text("dlStatDate", dateOf(r.published_at));
         }
         var total = totalAndroidDownloads(state.list);
-        text("dlStatTotal", total ? total.toLocaleString("en-GB") : "—");
+        text("dlStatTotal", total ? total.toLocaleString("en-GB") : "-");
         text("dlTotal", total.toLocaleString("en-GB") + " downloads across " + state.list.length + " releases loaded");
 
         var pre = nightlyOn ? null : st.filter(isPre)[0];
@@ -374,15 +363,15 @@
           }
         }
       } else {
-        text("dlStatVer", nightlyOn ? "Nightly" : (betaOn ? "Beta " + BETA_MAJOR : "Latest"));
+        text("dlStatVer", nightlyOn ? "Nightly" : (legacyOn ? "Mochy " + LEGACY_MAJOR + " Old Stable" : "Latest"));
         text("dlStatDate", loaded ? "On GitHub" : "Loading…");
-        text("dlStatTotal", "—");
-        text("dlTotal", loaded ? "Live stats temporarily unavailable — download directly on GitHub" : "Loading releases…");
+        text("dlStatTotal", "-");
+        text("dlTotal", loaded ? "Live stats temporarily unavailable - download directly on GitHub" : "Loading releases…");
         show("dlFallbackNote", !!loaded);
       }
 
       show("nightlyNote", nightlyOn);
-      show("betaNote", betaOn);
+      show("legacyNote", legacyOn);
       updateBuilds(r);
 
       var older = byId("olderList");
@@ -391,7 +380,7 @@
         var rest = st.filter(function (item) { return item !== r; });
         rest.forEach(function (item) { older.appendChild(buildOlderRow(item)); });
         show("olderSection", rest.length > 0);
-        show("moreVersions", stableList(state.list).length >= 25);
+        show("moreVersions", legacyOn ? stableList(state.list).length >= 25 : st.length >= 25);
       }
     }
 
@@ -402,7 +391,7 @@
     }
 
     if (stableTab) stableTab.addEventListener("click", function () { pickChannel("stable"); });
-    if (betaTab) betaTab.addEventListener("click", function () { pickChannel("beta"); });
+    if (legacyTab) legacyTab.addEventListener("click", function () { pickChannel("legacy"); });
     if (nightlyTab) nightlyTab.addEventListener("click", function () { pickChannel("nightly"); });
 
     var more = byId("moreVersions");
@@ -411,19 +400,19 @@
         var next = state.page + 1;
         fetchPage("android", next).then(function (data) {
           var raw = stableList(data);
-          var list = androidChannelList(data, state.channel === "beta" ? "beta" : "stable", state.running);
+          var list = androidChannelList(data, state.channel === "legacy" ? "legacy" : "stable");
           var older = byId("olderList");
           list.forEach(function (item) { if (older) older.appendChild(buildOlderRow(item)); });
           state.list = state.list.concat(data || []);
           state.page = next;
-          if (!raw.length || raw.length < 25) show("moreVersions", false);
+          if (!raw.length || raw.length < 25 || (state.channel !== "legacy" && !list.length)) show("moreVersions", false);
           text("dlTotal", totalAndroidDownloads(state.list).toLocaleString("en-GB") + " downloads across " + state.list.length + " releases loaded");
         }).catch(function () { show("moreVersions", false); });
       });
     }
 
-    var wanted = /[?&]channel=(nightly|beta)/.exec(location.search);
-    if (wanted) state.channel = wanted[1];
+    var wanted = /[?&]channel=(nightly|legacy|old|8)/.exec(location.search);
+    if (wanted) state.channel = wanted[1] === "nightly" ? "nightly" : "legacy";
 
     // Paint initial cards immediately before network resolves (0ms LCP!)
     render([], false);
@@ -431,7 +420,7 @@
   }
 
   // ------------------------------------------------------------------
-  // 3. DESKTOP DOWNLOAD PAGE (ryukeicii/Mochy-Desktop — OS auto-detect!)
+  // 3. DESKTOP DOWNLOAD PAGE (ryukeicii/Mochy-Desktop - OS auto-detect!)
   // ------------------------------------------------------------------
   function detectDesktopOS() {
     var ua = (navigator.userAgent || "").toLowerCase();
@@ -642,7 +631,7 @@
       holder.appendChild(btn);
     }
 
-    function buildEntry(r, first) {
+    function buildEntry(r, first, legacyLatest) {
       var art = document.createElement("article");
       art.id = slug(r.tag_name);
 
@@ -659,11 +648,11 @@
         latest.className = "rel-status";
         latest.textContent = "latest";
         head.appendChild(latest);
-      } else if (state.platform === "android" && isBetaLine(r) && betaRunning(state.list)) {
-        var beta = document.createElement("span");
-        beta.className = "rel-badge pre";
-        beta.textContent = "Beta " + BETA_MAJOR;
-        head.appendChild(beta);
+      } else if (legacyLatest) {
+        var old = document.createElement("span");
+        old.className = "rel-badge quiet";
+        old.textContent = "Old Stable";
+        head.appendChild(old);
       } else if (isPre(r)) {
         var pre = document.createElement("span");
         pre.className = "rel-badge pre";
@@ -727,9 +716,12 @@
         if (!list.length) { show("changeError", true); return; }
         state.list = data || [];
         var newest = plat === "android"
-          ? latestStable(androidChannelList(data, "stable", betaRunning(data)))
+          ? (latestStable(androidChannelList(data, "stable")) || latestStable(data))
           : latestStable(data);
-        list.forEach(function (r) { if (listNode) listNode.appendChild(buildEntry(r, r === newest)); });
+        var legacyNewest = plat === "android"
+          ? latestStable(androidChannelList(data, "legacy"))
+          : null;
+        list.forEach(function (r) { if (listNode) listNode.appendChild(buildEntry(r, r === newest, r === legacyNewest)); });
         show("moreChanges", list.length >= 25);
         if (location.hash) {
           var target = byId(location.hash.slice(1));

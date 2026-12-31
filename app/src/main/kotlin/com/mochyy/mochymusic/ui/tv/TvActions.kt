@@ -71,10 +71,10 @@ internal class TvActions(
         when (item) {
             is SongItem -> player()?.playQueue(YouTubeQueue(WatchEndpoint(videoId = item.id), item.toMediaMetadata()))
             is AlbumItem -> navController.navigate("album/${item.browseId}")
-            // speed dial wraps local playlists into playlist items so both kinds sit in one row
+            // speed dial wraps local playlists into playlist items so both kinds sit in one row; local playlist ids are the LP-prefixed ids from the database, not the localized author label
             is PlaylistItem -> when {
                 item.id == "liked" -> navController.navigate("${TvRoutes.Songs}/liked")
-                item.author?.name == "Local Playlist" -> navController.navigate("local_playlist/${item.id}")
+                item.id.startsWith("LP") -> navController.navigate("local_playlist/${item.id}")
                 else -> navController.navigate("online_playlist/${item.id}")
             }
             is ArtistItem -> navController.navigate("artist/${item.id}")

@@ -134,7 +134,7 @@ fun LibraryRecentlyAddedScreen(
     val menuState = LocalMenuState.current
     val resources = LocalContext.current.resources
     val title = stringResource(R.string.library_recently_added)
-    val queueTitle = shelf?.label ?: title
+    val queueTitle = shelf?.let { stringResource(it.labelRes) } ?: title
     val nowPlaying = playerConnection.mediaMetadata.collectAsState()
     val isPlaying = playerConnection.isEffectivelyPlaying.collectAsState()
     val currentQueue by playerConnection.queueTitle.collectAsState()

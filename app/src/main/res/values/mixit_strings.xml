@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mix It effects -->
+    <string name="mixit_effect_none_desc">Clean volume curve only, no extra audio effect</string>
+    <string name="mixit_effect_crossfade_short">Fade</string>
+    <string name="mixit_effect_crossfade_desc">Smooth, natural blend with gentle top-end softening</string>
+    <string name="mixit_effect_echo_short">Echo</string>
+    <string name="mixit_effect_echo_desc">Beat-synced echo repeats that trail smoothly into the next track</string>
+    <string name="mixit_effect_dub_echo_label">Dub Echo</string>
+    <string name="mixit_effect_dub_echo_short">Dub</string>
+    <string name="mixit_effect_dub_echo_desc">Bouncing left-right stereo echo with warm dark repeats</string>
+    <string name="mixit_effect_reverb_short">Reverb</string>
+    <string name="mixit_effect_reverb_desc">Spacious hall tail that melts the track into the atmosphere</string>
+    <string name="mixit_effect_low_pass_label">Low-Pass Sweep</string>
+    <string name="mixit_effect_low_pass_short">LPF</string>
+    <string name="mixit_effect_low_pass_desc">Warm muffled sweep like music playing from behind a club wall</string>
+    <string name="mixit_effect_high_pass_label">High-Pass Lift</string>
+    <string name="mixit_effect_high_pass_short">HPF</string>
+    <string name="mixit_effect_high_pass_desc">Airy sweep that lifts the bass out so the next drop hits hard</string>
+    <string name="mixit_effect_backspin_label">Vinyl Backspin</string>
+    <string name="mixit_effect_backspin_short">Spin</string>
+    <string name="mixit_effect_backspin_desc">Classic DJ turntable pull-back right before the next song hits</string>
+    <string name="mixit_effect_tape_stop_short">Stop</string>
+    <string name="mixit_effect_tape_stop_desc">Slows the track down to a stop like turning off a vinyl deck</string>
+    <string name="mixit_effect_loop_roll_label">Loop Roll</string>
+    <string name="mixit_effect_loop_roll_short">Roll</string>
+    <string name="mixit_effect_loop_roll_desc">Beat repeats faster and faster (1 → 1/2 → 1/4 → 1/8) into the drop</string>
+    <string name="mixit_effect_stutter_gate_label">Stutter Gate</string>
+    <string name="mixit_effect_stutter_gate_short">Gate</string>
+    <string name="mixit_effect_stutter_gate_desc">Rhythmic beat-synced chopper pulsing in time with the groove</string>
+    <string name="mixit_effect_riser_label">Energy Riser</string>
+    <string name="mixit_effect_riser_short">Riser</string>
+    <string name="mixit_effect_riser_desc">Sweeping white-noise swell that builds hype into the next track</string>
+    <string name="mixit_effect_phaser_label">Phaser Glide</string>
+    <string name="mixit_effect_phaser_short">Phase</string>
+    <string name="mixit_effect_phaser_desc">Swooshing jet-plane stereo swirl across the transition</string>
+    <string name="mixit_effect_lofi_melt_label">Lo-Fi Melt</string>
+    <string name="mixit_effect_lofi_melt_short">Lo-Fi</string>
+    <string name="mixit_effect_lofi_melt_desc">Warm retro bit-crushed texture that dissolves across the mix</string>
+    <string name="mixit_effect_orbit_label">3D Orbit</string>
+    <string name="mixit_effect_orbit_short">Orbit</string>
+    <string name="mixit_effect_orbit_desc">Circling spatial stereo movement wrapping around your ears</string>
+    <string name="mixit_effect_dampen_short">Far</string>
+    <string name="mixit_effect_dampen_desc">Softly pulls the song into the distance behind the incoming track</string>
+
+    <!-- Beat match modes -->
+    <string name="mixit_bm_auto_label">Smart Auto</string>
+    <string name="mixit_bm_auto_sub">Automatically locks beats when tempos are close</string>
+    <string name="mixit_bm_match_out_label">Match Song 1</string>
+    <string name="mixit_bm_match_out_sub">Adjusts Song 2 to match Song 1\'s beat during the mix</string>
+    <string name="mixit_bm_match_in_label">Match Song 2</string>
+    <string name="mixit_bm_match_in_sub">Gently ramps Song 1 up to Song 2\'s beat before mixing</string>
+    <string name="mixit_bm_off_label">Original Speeds</string>
+    <string name="mixit_bm_off_sub">Never changes either song\'s playback speed</string>
+
+    <!-- Unconfigured pair fallback modes -->
+    <string name="mixit_fallback_default_label">Your Transition Setting</string>
+    <string name="mixit_fallback_default_desc">Follows whatever you chose in Settings → Transitions (CrossMix by default)</string>
+    <string name="mixit_fallback_crossmix_desc">Smart automatic DJ transitions for unconfigured songs</string>
+    <string name="mixit_fallback_auto_desc">Simple 5-second smooth fade between unconfigured songs</string>
+    <string name="mixit_no_transition">No Transition</string>
+    <string name="mixit_fallback_off_desc">Play unconfigured songs straight through with no overlap</string>
+
+    <!-- One-tap DJ presets -->
+    <string name="mixit_preset_smooth_blend_title">Smooth Blend</string>
+    <string name="mixit_preset_smooth_blend_subtitle">Effortless, balanced fade with clean bass hand-off</string>
+    <string name="mixit_preset_club_bass_swap_title">Club Bass Swap</string>
+    <string name="mixit_preset_club_bass_swap_subtitle">Both tracks ride together, then the kick swaps dead on the beat</string>
+    <string name="mixit_preset_echo_drop_title">Echo Drop</string>
+    <string name="mixit_preset_echo_drop_subtitle">Song 1 echoes out on the beat as Song 2 hits clean</string>
+    <string name="mixit_preset_filter_ride_title">Filter Ride</string>
+    <string name="mixit_preset_filter_ride_subtitle">Warm low-pass melt out while Song 2 opens up bright</string>
+    <string name="mixit_preset_dreamy_reverb_title">Dreamy Reverb</string>
+    <string name="mixit_preset_dreamy_reverb_subtitle">Floating hall wash that melts two vibes together</string>
+    <string name="mixit_preset_vinyl_backspin_title">Vinyl Backspin</string>
+    <string name="mixit_preset_vinyl_backspin_subtitle">Quick DJ turntable spin-back straight into the next track</string>
+    <string name="mixit_preset_tape_stop_drop_title">Tape Stop</string>
+    <string name="mixit_preset_tape_stop_drop_subtitle">Deck powers down to a halt, then Song 2 drops in hard</string>
+    <string name="mixit_preset_hype_loop_roll_title">Hype Loop Roll</string>
+    <string name="mixit_preset_hype_loop_roll_subtitle">Rapid-fire beat roll build-up straight into the drop</string>
+    <string name="mixit_preset_lofi_melt_title">Lo-Fi Melt</string>
+    <string name="mixit_preset_lofi_melt_subtitle">Retro crushed shimmer dissolving into the next song</string>
+    <string name="mixit_preset_spatial_orbit_title">3D Orbit</string>
+    <string name="mixit_preset_spatial_orbit_subtitle">Songs swirl around your head as they trade places</string>
+
+    <!-- Mix It editor and deck UI -->
+    <string name="mixit_badge_fx">Fx</string>
+    <string name="mixit_badge_mix">Mix</string>
+    <string name="mixit_fx_label">" · FX: %1$s"</string>
+    <string name="mixit_effects_song1_title">Song 1 · %1$s</string>
+    <string name="mixit_effects_song2_title">Song 2 · %1$s</string>
+    <string name="mixit_song1">Song 1</string>
+    <string name="mixit_song2">Song 2</string>
+    <string name="mixit_stem_full">Full</string>
+    <string name="mixit_stem_no_voice">No Voice</string>
+    <string name="mixit_stem_no_bass">No Bass</string>
+    <string name="mixit_stem_vocals">Vocals</string>
+    <string name="mixit_stem_cut">CUT</string>
+    <string name="mixit_beats_count">%1$d beats</string>
+    <string name="mixit_auto_percent">Auto · %1$d%%</string>
+    <string name="mixit_sync_tag_lock">LOCK</string>
+    <string name="mixit_sync_tag_free">FREE</string>
+    <string name="mixit_tempo_synced">%1$d BPM · Synced</string>
+    <string name="mixit_tempo_speed_percent">%1$d%% Speed</string>
+    <string name="mixit_tempo_match_song1">Match → Song 1</string>
+    <string name="mixit_tempo_match_song2">Match → Song 2</string>
+    <string name="mixit_tempo_free_sync">Free Sync</string>
+    <string name="mixit_tempo_sync_off">Sync Off</string>
+    <string name="mixit_custom_fade">Custom Fade</string>
+    <string name="mixit_crossfade_seconds">Crossfade · %1$ds</string>
+    <string name="mixit_duration_beats_seconds">%1$d beats · %2$s</string>
+</resources>

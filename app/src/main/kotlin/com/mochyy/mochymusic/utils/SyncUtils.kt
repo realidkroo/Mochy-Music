@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.utils
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.completed
 import com.mochyy.mochymusic.constants.InnerTubeCookieKey
@@ -606,7 +607,7 @@ class SyncUtils @Inject constructor(
         }
 
         SyncUndo.begin(context, database)
-        updateState { copy(overallStatus = SyncStatus.Syncing, currentOperation = "Starting sync…") }
+        updateState { copy(overallStatus = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_starting)) }
 
         try {
             if (context.dataStore.get(YtSyncLikedSongsKey, true)) {
@@ -659,7 +660,7 @@ class SyncUtils @Inject constructor(
             throw e
         } catch (e: Exception) {
             Timber.e(e, "Error during full sync")
-            updateState { copy(overallStatus = SyncStatus.Error(e.message ?: "Unknown error"), currentOperation = "") }
+            updateState { copy(overallStatus = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown)), currentOperation = "") }
         }
     }
 
@@ -787,7 +788,7 @@ class SyncUtils @Inject constructor(
             return@withContext
         }
 
-        updateState { copy(likedSongs = SyncStatus.Syncing, currentOperation = "Syncing liked songs") }
+        updateState { copy(likedSongs = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_liked_songs)) }
         YouTubeLikesMemory.exclusive { pullLikedSongs() }
     }
 
@@ -920,11 +921,11 @@ class SyncUtils @Inject constructor(
                 Timber.d("Synced ${remoteSongs.size} liked songs (pushed +${pushedLikes.size}/-${pushedUnlikes.size})")
             } catch (e: Exception) {
                 Timber.e(e, "Error processing liked songs")
-                updateState { copy(likedSongs = SyncStatus.Error(e.message ?: "Unknown error")) }
+                updateState { copy(likedSongs = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
             }
         }.onFailure { e ->
             Timber.e(e, "Failed to sync liked songs after retries")
-            updateState { copy(likedSongs = SyncStatus.Error(e.message ?: "Unknown error")) }
+            updateState { copy(likedSongs = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
         }
     }
 
@@ -954,7 +955,7 @@ class SyncUtils @Inject constructor(
             return@withContext
         }
 
-        updateState { copy(librarySongs = SyncStatus.Syncing, currentOperation = "Syncing library songs") }
+        updateState { copy(librarySongs = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_library_songs)) }
 
         withRetryResult {
             CatalogBackend.library("FEmusic_liked_videos").completed()
@@ -1012,18 +1013,18 @@ class SyncUtils @Inject constructor(
                 Timber.d("Synced ${remoteSongs.size} library songs")
             } catch (e: Exception) {
                 Timber.e(e, "Error processing library songs")
-                updateState { copy(librarySongs = SyncStatus.Error(e.message ?: "Unknown error")) }
+                updateState { copy(librarySongs = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
             }
         }.onFailure { e ->
             Timber.e(e, "Failed to sync library songs after retries")
-            updateState { copy(librarySongs = SyncStatus.Error(e.message ?: "Unknown error")) }
+            updateState { copy(librarySongs = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
         }
     }
 
     private suspend fun executeSyncUploadedSongs() = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) return@withContext
 
-        updateState { copy(uploadedSongs = SyncStatus.Syncing, currentOperation = "Syncing uploaded songs") }
+        updateState { copy(uploadedSongs = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_uploaded_songs)) }
 
         withRetryResult {
             CatalogBackend.library("FEmusic_library_privately_owned_tracks", tabIndex = 1).completed()
@@ -1069,18 +1070,18 @@ class SyncUtils @Inject constructor(
                 Timber.d("Synced ${remoteSongs.size} uploaded songs")
             } catch (e: Exception) {
                 Timber.e(e, "Error processing uploaded songs")
-                updateState { copy(uploadedSongs = SyncStatus.Error(e.message ?: "Unknown error")) }
+                updateState { copy(uploadedSongs = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
             }
         }.onFailure { e ->
             Timber.e(e, "Failed to sync uploaded songs after retries")
-            updateState { copy(uploadedSongs = SyncStatus.Error(e.message ?: "Unknown error")) }
+            updateState { copy(uploadedSongs = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
         }
     }
 
     private suspend fun executeSyncLikedAlbums() = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) return@withContext
 
-        updateState { copy(likedAlbums = SyncStatus.Syncing, currentOperation = "Syncing liked albums") }
+        updateState { copy(likedAlbums = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_liked_albums)) }
 
         withRetryResult {
             CatalogBackend.library("FEmusic_liked_albums").completed()
@@ -1128,18 +1129,18 @@ class SyncUtils @Inject constructor(
                 Timber.d("Synced ${remoteAlbums.size} liked albums")
             } catch (e: Exception) {
                 Timber.e(e, "Error processing liked albums")
-                updateState { copy(likedAlbums = SyncStatus.Error(e.message ?: "Unknown error")) }
+                updateState { copy(likedAlbums = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
             }
         }.onFailure { e ->
             Timber.e(e, "Failed to sync liked albums after retries")
-            updateState { copy(likedAlbums = SyncStatus.Error(e.message ?: "Unknown error")) }
+            updateState { copy(likedAlbums = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
         }
     }
 
     private suspend fun executeSyncUploadedAlbums() = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) return@withContext
 
-        updateState { copy(uploadedAlbums = SyncStatus.Syncing, currentOperation = "Syncing uploaded albums") }
+        updateState { copy(uploadedAlbums = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_uploaded_albums)) }
 
         withRetryResult {
             CatalogBackend.library("FEmusic_library_privately_owned_releases").completed()
@@ -1185,18 +1186,18 @@ class SyncUtils @Inject constructor(
                 Timber.d("Synced ${remoteAlbums.size} uploaded albums")
             } catch (e: Exception) {
                 Timber.e(e, "Error processing uploaded albums")
-                updateState { copy(uploadedAlbums = SyncStatus.Error(e.message ?: "Unknown error")) }
+                updateState { copy(uploadedAlbums = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
             }
         }.onFailure { e ->
             Timber.e(e, "Failed to sync uploaded albums after retries")
-            updateState { copy(uploadedAlbums = SyncStatus.Error(e.message ?: "Unknown error")) }
+            updateState { copy(uploadedAlbums = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
         }
     }
 
     private suspend fun executeSyncArtistsSubscriptions() = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) return@withContext
 
-        updateState { copy(artists = SyncStatus.Syncing, currentOperation = "Syncing artist subscriptions") }
+        updateState { copy(artists = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_artist_subs)) }
 
         withRetryResult {
             CatalogBackend.library("FEmusic_library_corpus_artists").completed()
@@ -1271,18 +1272,18 @@ class SyncUtils @Inject constructor(
                 Timber.d("Synced ${remoteArtists.size} artist subscriptions")
             } catch (e: Exception) {
                 Timber.e(e, "Error processing artist subscriptions")
-                updateState { copy(artists = SyncStatus.Error(e.message ?: "Unknown error")) }
+                updateState { copy(artists = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
             }
         }.onFailure { e ->
             Timber.e(e, "Failed to sync artist subscriptions after retries")
-            updateState { copy(artists = SyncStatus.Error(e.message ?: "Unknown error")) }
+            updateState { copy(artists = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
         }
     }
 
     private suspend fun executeSyncSavedPlaylists(manual: Boolean): Set<String> = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) return@withContext emptySet()
 
-        updateState { copy(playlists = SyncStatus.Syncing, currentOperation = "Syncing playlists") }
+        updateState { copy(playlists = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_playlists)) }
         val syncedBrowseIds = HashSet<String>()
 
         // 1. Push any queued local creates, deletes, renames and reorders BEFORE pulling YouTube's list
@@ -1426,11 +1427,11 @@ class SyncUtils @Inject constructor(
                 Timber.d("Synced ${remotePlaylists.size} playlists (deep=$deepSyncedCount, skippedUnchanged=$skippedCount)")
             } catch (e: Exception) {
                 Timber.e(e, "Error processing saved playlists")
-                updateState { copy(playlists = SyncStatus.Error(e.message ?: "Unknown error")) }
+                updateState { copy(playlists = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
             }
         }.onFailure { e ->
             Timber.e(e, "Failed to sync saved playlists after retries")
-            updateState { copy(playlists = SyncStatus.Error(e.message ?: "Unknown error")) }
+            updateState { copy(playlists = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
         }
         syncedBrowseIds
     }
@@ -1625,7 +1626,7 @@ class SyncUtils @Inject constructor(
      */
     suspend fun pullYouTubeHistory(maxRequests: Int = HISTORY_PAGES_FULL, manual: Boolean = true): Int = withContext(Dispatchers.IO) {
         if (!isLoggedIn()) return@withContext 0
-        updateState { copy(history = SyncStatus.Syncing, currentOperation = "Syncing YouTube history") }
+        updateState { copy(history = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_youtube_history)) }
         try {
             val page = withRetryResult {
                 CatalogBackend.musicHistory(hlOverride = "en", maxRequests = maxRequests)
@@ -1716,7 +1717,7 @@ class SyncUtils @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            updateState { copy(history = SyncStatus.Error(e.message ?: "Unknown error")) }
+            updateState { copy(history = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown))) }
             throw e
         }
     }
@@ -1809,7 +1810,7 @@ class SyncUtils @Inject constructor(
     }
 
     private suspend fun executeClearAllSyncedContent() = withContext(Dispatchers.IO) {
-        updateState { copy(overallStatus = SyncStatus.Syncing, currentOperation = "Clearing synced content") }
+        updateState { copy(overallStatus = SyncStatus.Syncing, currentOperation = context.getString(R.string.final_sync_clearing)) }
 
         try {
             database.withTransaction {
@@ -1847,7 +1848,7 @@ class SyncUtils @Inject constructor(
             updateState { copy(overallStatus = SyncStatus.Completed, currentOperation = "") }
         } catch (e: Exception) {
             Timber.e(e, "clearAllSyncedContent: Error during cleanup")
-            updateState { copy(overallStatus = SyncStatus.Error(e.message ?: "Unknown error"), currentOperation = "") }
+            updateState { copy(overallStatus = SyncStatus.Error(e.message ?: context.getString(R.string.error_unknown)), currentOperation = "") }
         }
     }
 

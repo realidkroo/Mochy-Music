@@ -7,7 +7,6 @@ import com.mochyy.mochymusic.utils.OwnPorts
 import kotlinx.serialization.json.JsonObject
 import timber.log.Timber
 import java.io.BufferedInputStream
-import java.io.OutputStream
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicInteger
@@ -17,6 +16,7 @@ class LocalSocketServer(private val room: LocalRoom) {
     private var server: ServerSocket? = null
     private val guests = AtomicInteger(0)
     private val sockets = java.util.concurrent.ConcurrentHashMap.newKeySet<Socket>()
+    private val writers = java.util.concurrent.ConcurrentHashMap.newKeySet<WsWriter>()
 
     val port: Int get() = server?.localPort ?: -1
 
@@ -28,10 +28,14 @@ class LocalSocketServer(private val room: LocalRoom) {
         return socket.localPort
     }
 
+    /** Waits a moment for the last messages to go out, so not on the main thread. */
     fun stop() {
         server?.let { OwnPorts.remove(it.localPort) }
         runCatching { server?.close() }
         server = null
+        // the "room ended" message is still on its way out to everyone
+        writers.forEach { it.finish() }
+        writers.forEach { it.awaitSent(GoodbyeMs) }
         sockets.forEach { runCatching { it.close() } }
         sockets.clear()
     }
@@ -70,7 +74,7 @@ class LocalSocketServer(private val room: LocalRoom) {
             output.flush()
             // the room's own pings keep a quiet guest's line alive, so a socket silent this long is gone
             socket.soTimeout = IdleTimeoutMs
-            conn = Conn(socket, output)
+            conn = Conn(socket, WsWriter(output, masked = false).also { writers += it })
             room.open(conn)
             while (true) {
                 val frame = WsFrames.read(input)
@@ -84,23 +88,26 @@ class LocalSocketServer(private val room: LocalRoom) {
             Timber.tag("Together").d("a local guest left: ${e.message}")
         } finally {
             conn?.let(room::closed)
+            conn?.writer?.let {
+                it.finish()
+                writers -= it
+            }
             sockets -= socket
             runCatching { socket.close() }
             guests.decrementAndGet()
         }
     }
 
-    private class Conn(private val socket: Socket, private val output: OutputStream) : LocalConn {
+    private class Conn(private val socket: Socket, val writer: WsWriter) : LocalConn {
         override fun send(message: JsonObject) = raw(WsFrames.Text, message.toString().toByteArray())
 
         override fun close(code: Int, reason: String) {
             raw(WsFrames.Close, byteArrayOf((code shr 8).toByte(), (code and 0xFF).toByte()) + reason.toByteArray())
-            runCatching { socket.close() }
+            writer.finish { runCatching { socket.close() } }
         }
 
-        @Synchronized
         fun raw(opcode: Int, payload: ByteArray) {
-            runCatching { WsFrames.write(output, opcode, payload, masked = false) }
+            writer.send(opcode, payload)
         }
     }
 
@@ -108,5 +115,6 @@ class LocalSocketServer(private val room: LocalRoom) {
         const val MaxGuests = 8
         const val HandshakeTimeoutMs = 5_000
         const val IdleTimeoutMs = 60_000
+        const val GoodbyeMs = 500L
     }
 }

@@ -28,7 +28,7 @@
     <string name="tv_view">Ver</string>
     <string name="tv_hello_again">Hola de nuevo, %1$s</string>
     <string name="tv_play_something">Reproducir algo</string>
-    <string name="tv_regular_music">música habitual y álbumes</string>
+    <string name="tv_regular_music">Música habitual y álbumes</string>
     <string name="tv_recap_title">Tu %1$s</string>
     <string name="tv_recap_stats">%1$d minutos · %2$d reproducciones</string>
 
@@ -59,7 +59,7 @@
 
     <string name="tv_follow">Seguir</string>
     <string name="tv_following">Siguiendo</string>
-    <string name="tv_similar_artists">artistas similares</string>
+    <string name="tv_similar_artists">Artistas similares</string>
 
     <string name="tv_lyrics">Letras</string>
     <string name="tv_lyrics_provider">Proveedor de letras</string>

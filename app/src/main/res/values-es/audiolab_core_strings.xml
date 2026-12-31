@@ -12,13 +12,6 @@
     <string name="lab_transition_auto">Automático</string>
     <string name="lab_transition_manual">Manual</string>
     <string name="lab_transition_crossmix">CrossMix</string>
-    <string name="lab_quality_monochrome">Monochrome · Sin pérdida</string>
-    <string name="lab_quality_apple_music">Apple Music · AAC</string>
-    <string name="lab_quality_youtube">YouTube · %1$s</string>
-    <string name="lab_quality_low">Baja</string>
-    <string name="lab_quality_medium">Media</string>
-    <string name="lab_quality_high">Alta</string>
-    <string name="lab_quality_auto">Automática</string>
     <string name="lab_effects_and_more">%1$s y %2$d más</string>
     <string name="lab_effect_reverb">Reverberación</string>
     <string name="lab_effect_loudness">Sonoridad</string>
@@ -38,4 +31,6 @@
     <string name="preset_sheet_taken">Ya tienes un ajuste predefinido con este nombre</string>
     <string name="preset_sheet_delete">Eliminar ajuste predefinido</string>
     <string name="preset_delete_body">Se eliminará permanentemente, pero el sonido actual se mantendrá.</string>
+    <string name="lab_effect_normalization">Normalización</string>
+    <string name="lab_effect_eight_d">Audio 8D</string>
 </resources>

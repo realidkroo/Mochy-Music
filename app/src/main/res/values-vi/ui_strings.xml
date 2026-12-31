@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_hero_rewrap_title">Rewrap năm nay của bạn đã có rồi</string>
+    <string name="ui_hero_summon_speed_dial">Mở nghe lại ngay</string>
+    <string name="ui_search_history">Tìm bài bạn đã nghe</string>
+    <string name="ui_search_in">Tìm trong %1$s</string>
+    <plurals name="ui_items_count">
+        <item quantity="other">%1$d mục</item>
+    </plurals>
+    <string name="ui_local_playlist">Danh sách phát cục bộ</string>
+    <string name="ui_account_guest">Khách</string>
+    <string name="ui_library_shelf_local">Trên máy</string>
+    <string name="ui_library_shelf_cached">Đã lưu đệm</string>
+    <string name="ui_library_shelf_downloaded">Đã tải xuống</string>
+    <string name="ui_local_liked_songs">Bài hát đã thích cục bộ</string>
+    <string name="ui_cached_liked_songs">Bài hát đã thích trong bộ đệm</string>
+    <string name="ui_recently_added">Thêm gần đây</string>
+    <string name="ui_import_order">Thứ tự nhập</string>
+    <string name="ui_search_cached_songs">Tìm bài hát đã lưu đệm</string>
+    <string name="ui_search_top_songs">Tìm bài hát nghe nhiều của bạn</string>
+    <string name="ui_layout_grid">Lưới</string>
+    <string name="ui_layout_list">Danh sách</string>
+    <string name="ui_in_this_playlist">Trong danh sách phát này · %1$s</string>
+    <string name="ui_discord_placeholder_example">{name} của {artist} trong {album}</string>
+    <string name="ui_service_rotation_title">Vòng quay %1$s của bạn</string>
+    <string name="ui_service_favorites_title">Bài hát yêu thích mọi thời đại trên %1$s</string>
+    <string name="ui_time_mornings">buổi sáng</string>
+    <string name="ui_time_afternoons">buổi chiều</string>
+    <string name="ui_time_evenings">buổi tối</string>
+    <string name="ui_time_nights">ban đêm</string>
+</resources>

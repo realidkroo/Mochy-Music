@@ -304,7 +304,7 @@
     <string name="module_script_files_title">Contenu de ce paquet</string>
     <string name="module_script_flags_title">Points à vérifier</string>
     <string name="module_script_warn_continue">J\'ai compris, continuer</string>
-    <string name="module_script_blocked_title">Bloqué — bien essayé</string>
+    <string name="module_script_blocked_title">Bloqué - bien essayé</string>
     <string name="module_script_blocked_body">Mochy a bloqué cet élément avant son exécution car il a tenté d\'accéder à des données protégées, à des adresses du réseau local ou aux fichiers internes de l\'application.</string>
     <string name="module_script_blocked_reasons">Ce qui a été intercepté</string>
     <string name="modules_confirm_code_note">Attention : ce module exécute son propre code. Une vérification de sécurité s\'affichera avant son ajout.</string>

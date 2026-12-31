@@ -3,7 +3,7 @@
     <string name="pc_audio_format_cd">Formato de áudio</string>
     <string name="pc_style_default">Padrão</string>
     <string name="pc_button_m3_expressive">Material 3 Expressive</string>
-    <string name="pc_button_m3_expressive_plain">Material 3 Expressive — sem rótulo</string>
+    <string name="pc_button_m3_expressive_plain">Material 3 Expressive - sem rótulo</string>
     <string name="pc_button_m3_tonal">Material 3 tonal</string>
     <string name="pc_button_legacy">Android clássico</string>
     <string name="pc_seek_m3_expressive_1">Barra deslizante Material 3 Expressive 1</string>

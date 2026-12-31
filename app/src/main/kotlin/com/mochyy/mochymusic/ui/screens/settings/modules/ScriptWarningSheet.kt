@@ -5,16 +5,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,7 +18,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -37,9 +31,7 @@ import com.mochyy.mochymusic.modules.security.ScriptScanResult
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.SheetPillButton
-import com.mochyy.mochymusic.ui.component.sheetHandleRoom
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
-import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.ui.screens.settings.devspace.openDevUrl
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -51,8 +43,6 @@ private val WarnFill = Color(0x26FFB340)
 private val BlockAccent = Color(0xFFFF6B63)
 private val BlockDiamond = Color(0xFFC56C6C)
 private val BlockFill = Color(0x26FF453A)
-private val SafeAccent = Color(0xFF4CD964)
-private val SafeFill = Color(0x1F30D158)
 private val WarningCardShape by squarable { RoundedCornerShape(20.dp) }
 private const val MochyDevUrl = "https://mochy.dev"
 
@@ -105,52 +95,21 @@ private fun ScriptWarningContent(
     onCancel: () -> Unit,
 ) {
     val warnings = scan?.findings?.filter { !it.blocked }.orEmpty()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(top = sheetHandleRoom(), bottom = 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(44.dp).clip(CircleShape).background(WarnFill),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.warning), null, tint = WarnAccent, modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(if (isCodeModule) R.string.module_script_warn_code_title else R.string.module_script_warn_title),
-                    color = Color.White, fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp,
-                )
-                Text(
-                    targetName, color = SearchColors.Secondary, fontFamily = InterFontFamily, fontSize = 13.sp, maxLines = 1,
-                )
-            }
-        }
+    ModuleSheetBody(onCancel) {
+        WarningHeader(stringResource(if (isCodeModule) R.string.module_script_warn_code_title else R.string.module_script_warn_title))
         Spacer(Modifier.height(14.dp))
         Text(
-            stringResource(if (isCodeModule) R.string.module_script_warn_code_body else R.string.module_script_warn_body),
-            color = SearchColors.Secondary, fontFamily = InterFontFamily, fontSize = 14.sp, lineHeight = 20.sp,
+            targetName.take(100), color = Color.White, fontFamily = InterFontFamily,
+            fontWeight = FontWeight.SemiBold, fontSize = 16.sp, maxLines = 2,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
-
         Spacer(Modifier.height(16.dp))
-        SecurityInfoCard(
-            title = stringResource(R.string.module_script_sandbox_title),
-            body = stringResource(R.string.module_script_sandbox_body),
-            fill = SafeFill,
-            titleColor = SafeAccent,
+        Text(
+            stringResource(R.string.module_script_risks_body),
+            color = Color.White.copy(alpha = 0.88f), fontFamily = InterFontFamily,
+            fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
-
-        Spacer(Modifier.height(10.dp))
-        SecurityInfoCard(
-            title = stringResource(R.string.module_script_risks_title),
-            body = stringResource(R.string.module_script_risks_body),
-            fill = LabColors.Card,
-            titleColor = Color.White,
-        )
-
         if (scan != null && scan.scriptNames.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             SecurityInfoCard(
@@ -173,18 +132,21 @@ private fun ScriptWarningContent(
 
         Spacer(Modifier.height(20.dp))
         SheetPillButton(text = stringResource(R.string.module_script_warn_continue), onClick = onContinue)
-        Text(
-            stringResource(R.string.modules_cancel),
-            color = SearchColors.Secondary,
-            fontFamily = InterFontFamily,
-            fontSize = 14.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 6.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable(onClick = onCancel)
-                .padding(vertical = 10.dp),
-            textAlign = TextAlign.Center,
+    }
+}
+
+internal fun PopupSheetState.showUntrustedBlocked(onOpenSecurity: () -> Unit) {
+    var sheet: PopupSheetHandle? = null
+    sheet = showWithHandle {
+        BlockedModuleContent(
+            reason = stringResource(R.string.modules_blocked_not_signed_body),
+            note = stringResource(R.string.modules_blocked_not_signed_note),
+            showHelp = false,
+            onOpenSecurity = {
+                sheet?.dismiss()
+                onOpenSecurity()
+            },
+            onGoBack = { sheet?.dismiss() },
         )
     }
 }
@@ -213,20 +175,18 @@ internal fun BlockedModuleContent(
     detailsBody: String? = null,
     note: String? = null,
     showHelp: Boolean = true,
+    onOpenSecurity: (() -> Unit)? = null,
     onGoBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(top = sheetHandleRoom() + 18.dp, bottom = 12.dp),
-    ) {
+    ModuleSheetBody(onGoBack) {
         WarningHeader(stringResource(R.string.modules_blocked_title))
 
         Spacer(Modifier.height(22.dp))
         Text(
             text = reason,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
             color = Color.White.copy(alpha = 0.88f),
             fontFamily = InterFontFamily,
             fontSize = 14.sp,
@@ -236,6 +196,8 @@ internal fun BlockedModuleContent(
             Spacer(Modifier.height(18.dp))
             Text(
                 text = note,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
                 color = Color.White.copy(alpha = 0.88f),
                 fontFamily = InterFontFamily,
                 fontSize = 14.sp,
@@ -253,10 +215,11 @@ internal fun BlockedModuleContent(
             )
         }
 
+        if (onOpenSecurity != null) {
+            Spacer(Modifier.height(24.dp))
+            SheetPillButton(stringResource(R.string.security_settings), onClick = onOpenSecurity)
+        }
         if (showHelp) BlockedHelp(creator, onOpenDevUrl = { context.openDevUrl(MochyDevUrl) })
-
-        Spacer(Modifier.height(32.dp))
-        ModuleGoBackButton(onClick = onGoBack)
     }
 }
 

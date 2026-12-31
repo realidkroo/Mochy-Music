@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Songs imported from the phone -->
+    <string name="local_already_on_phone">Bài hát này đã có trên điện thoại của bạn</string>
+
+    <!-- Why a song imported from the phone couldn't play -->
+    <string name="local_error_file_gone">Tệp của bài hát này không còn trên điện thoại của bạn. Có thể nó đã bị di chuyển hoặc xóa.</string>
+    <string name="local_error_access_lost">Mochy không mở được tệp này nữa. Hãy thêm lại thư mục của nó từ Thư viện để khôi phục.</string>
+    <string name="local_error_permission">Mochy cần quyền đọc nhạc để phát bài hát này</string>
+    <string name="local_error_format">Mochy chưa phát được loại tệp này</string>
+    <string name="local_error_damaged">Tệp này có vẻ bị hỏng nên không thể phát</string>
+
+    <!-- Local import -->
+    <plurals name="local_import_skipped_formats">
+        <item quantity="one">Đã bỏ qua %1$d tệp Mochy chưa phát được (WMA, AIFF, APE, WavPack hoặc DSD)</item>
+        <item quantity="other">Đã bỏ qua %1$d tệp Mochy chưa phát được (WMA, AIFF, APE, WavPack hoặc DSD)</item>
+    </plurals>
+    <string name="local_import_folder_cap">Thư mục đó có hơn %1$d bài hát nên chỉ %1$d bài đầu được nhập. Hãy thêm từng thư mục con để có phần còn lại.</string>
+    <string name="local_import_pick_folder_hint">Với bấy nhiêu bài hát, hãy thêm cả thư mục thay vì từng tệp. Android chỉ giữ quyền truy cập khoảng 500 tệp lẻ, sau đó những tệp cũ nhất sẽ ngừng phát.</string>
+    <plurals name="local_missing_files">
+        <item quantity="one">Tệp của %1$d bài hát đã biến mất khỏi điện thoại</item>
+        <item quantity="other">Tệp của %1$d bài hát đã biến mất khỏi điện thoại</item>
+    </plurals>
+    <string name="local_missing_remove">Xóa</string>
+</resources>

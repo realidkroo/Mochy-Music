@@ -42,7 +42,7 @@
     <string name="eqx_legend_corrected">Corregido</string>
     <string name="eqx_pick_headphones">Elige tus audífonos a continuación</string>
     <string name="eqx_loading_model">Cargando %1$s…</string>
-    <string name="eqx_by_source">por %1$s</string>
+    <string name="eqx_by_source">Por %1$s</string>
     <plurals name="eqx_filters_count">
         <item quantity="one">%1$d filtro</item>
         <item quantity="many">%1$d filtros</item>

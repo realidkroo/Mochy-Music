@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.playback.queues
 
 import android.content.Context
 import androidx.media3.common.MediaItem
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.db.MusicDatabase
@@ -84,7 +85,7 @@ object QueueRecommendations {
         val gate = Semaphore(4)
         coroutineScope {
             tracks.map { track ->
-                async { gate.withPermit { runCatching { ServiceHomeProvider.toPlayableSongItem(track, serviceId, matcher) }.getOrNull() } }
+                async { gate.withPermit { runCatching { ServiceHomeProvider.toPlayableSongItem(track, serviceId, matcher, context.getString(R.string.unknown)) }.getOrNull() } }
             }.awaitAll()
         }.filterNotNull().distinctBy { it.id }.map { it.toMediaItem() }
     }

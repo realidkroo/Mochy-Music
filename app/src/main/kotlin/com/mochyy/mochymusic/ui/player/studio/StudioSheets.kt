@@ -57,7 +57,6 @@ import com.mochyy.mochymusic.ui.component.SeekBarTrack
 import com.mochyy.mochymusic.ui.component.TransportColors
 import com.mochyy.mochymusic.ui.player.customize.CoverOption
 import com.mochyy.mochymusic.ui.player.customize.options
-import com.mochyy.mochymusic.ui.player.menu.LineSlider
 import com.mochyy.mochymusic.ui.player.menu.LocalMenuSheetClose
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.player.menu.MenuSheetSurface
@@ -200,10 +199,11 @@ fun StudioSheets(
                     when (option) {
                         is CoverOption.Switch -> SwitchRow(option)
                         is CoverOption.Text -> TextRow(option.title, option.description, option.key, option.placeholder)
-                        is CoverOption.Slider -> SliderRow(option)
                     }
                 }
             }
+
+            StudioSheet.COVER_MODE -> CoverModeOptions()
 
             StudioSheet.DISC_LABEL -> {
                 var content by rememberEnumPreference(DiscLabelContentKey, DiscLabelContent.CUSTOM)
@@ -284,14 +284,18 @@ private fun ColumnScope.PosterOptions() {
 internal fun ColumnScope.OptionSheet(
     title: String,
     subtitle: String? = null,
+    // the title is the whole heading, for a sheet that's a setting of its own
+    plain: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val close = LocalMenuSheetClose.current
     Column(modifier = Modifier.padding(horizontal = 24.dp).navigationBarsPadding()) {
         Spacer(Modifier.height(10.dp))
-        Text(stringResource(R.string.ps_studio_what_to_change), color = Color.White, style = studioText(StudioType.Title, FontWeight.Bold))
-        Spacer(Modifier.height(4.dp))
-        Text(subtitle ?: title, color = Color.White.copy(alpha = 0.55f), style = studioText(StudioType.Subtitle, FontWeight.Medium))
+        Text(if (plain) title else stringResource(R.string.ps_studio_what_to_change), color = Color.White, style = studioText(StudioType.Title, FontWeight.Bold))
+        if (!plain) {
+            Spacer(Modifier.height(4.dp))
+            Text(subtitle ?: title, color = Color.White.copy(alpha = 0.55f), style = studioText(StudioType.Subtitle, FontWeight.Medium))
+        }
         Spacer(Modifier.height(18.dp))
         Column(
             modifier = Modifier
@@ -377,27 +381,6 @@ internal fun SwitchRow(option: CoverOption.Switch) {
         Spacer(Modifier.width(16.dp))
         Box(Modifier.weight(1f)) { TwoLines(option.title, option.description) }
         AppSwitch(checked = checked, onCheckedChange = { stored = if (option.inverted) !it else it }, enabled = parentOn)
-    }
-}
-
-@Composable
-private fun SliderRow(option: CoverOption.Slider) {
-    var stored by rememberPreference(option.key, defaultValue = option.default)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(MenuRowSurface)
-            .padding(horizontal = 22.dp, vertical = 14.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(option.icon), null, tint = Color.White, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(16.dp))
-            Box(Modifier.weight(1f)) { TwoLines(option.title, option.description) }
-            Text("${(stored * 100).toInt()}%", color = Color.White.copy(alpha = 0.55f), style = studioText(StudioType.Caption, FontWeight.Medium))
-        }
-        Spacer(Modifier.height(6.dp))
-        LineSlider(value = stored, onValueChange = { stored = it })
     }
 }
 

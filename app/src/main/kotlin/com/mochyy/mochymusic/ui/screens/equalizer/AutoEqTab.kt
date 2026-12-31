@@ -5,7 +5,6 @@ package com.mochyy.mochymusic.ui.screens.equalizer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -76,6 +75,7 @@ import com.mochyy.mochymusic.eq.autoeq.AutoEqModel
 import com.mochyy.mochymusic.eq.autoeq.AutoEqTuning
 import com.mochyy.mochymusic.eq.autoeq.HeadphoneForm
 import com.mochyy.mochymusic.ui.component.damageBoundary
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabCard
 import com.mochyy.mochymusic.ui.screens.audiolab.LabChip
 import com.mochyy.mochymusic.ui.screens.audiolab.LabChips
@@ -131,7 +131,7 @@ fun AutoEqTab(viewModel: AudioLabViewModel, eq: EqSettings) {
         )
     }
 
-    AnimatedVisibility(error != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+    AnimatedVisibility(error != null, enter = expandVertically(tween()) + fadeIn(tween()), exit = shrinkVertically(tween()) + fadeOut(tween())) {
         Text(error.orEmpty(), fontFamily = InterFontFamily, fontSize = 13.sp, color = Color(0xFFFF8A80),
             modifier = Modifier.padding(top = 10.dp, start = 6.dp))
     }
@@ -437,7 +437,7 @@ private fun ModelRow(
     onPick: (AutoEqEntry) -> Unit,
 ) {
     val picked = model.entries.any { it.path == selectedPath }
-    Column(Modifier.fillMaxWidth().animateContentSize()) {
+    Column(Modifier.fillMaxWidth().animateContentSize(tween())) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

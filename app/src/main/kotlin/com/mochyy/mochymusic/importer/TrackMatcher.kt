@@ -216,7 +216,7 @@ class TrackMatcher(
             RegexOption.IGNORE_CASE,
         )
         private val DASH_SUFFIX = Regex(
-            "\\s[-–—]\\s.*(remaster|version|edit|mono|stereo|mix\\b|from |live at|bonus).*$",
+            "\\s[-\u2013\u2014]\\s.*(remaster|version|edit|mono|stereo|mix\\b|from |live at|bonus).*$",
             RegexOption.IGNORE_CASE,
         )
         private val FEAT_TAIL = Regex("\\s(feat\\.?|ft\\.?|featuring)\\s.*$", RegexOption.IGNORE_CASE)

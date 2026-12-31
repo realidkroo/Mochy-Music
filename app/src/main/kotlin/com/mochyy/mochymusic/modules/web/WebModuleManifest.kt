@@ -28,6 +28,10 @@ internal data class WebModuleManifest(
     val banner: String? = null,
     // plain names ("search", "stream", "lyrics", "metadata"), some services write objects with a name instead
     val resources: List<JsonElement> = emptyList(),
+    val domains: List<String> = emptyList(),
+    val allowDownloads: Boolean = true,
+    val checkValidLossless: Boolean = false,
+    val support: Support? = null,
     val look: Map<String, JsonPrimitive> = emptyMap(),
     // the module's own settings: people change them on its page, a service gets each one with every call, and an option can carry a look
     val settings: List<Setting> = emptyList(),
@@ -59,6 +63,9 @@ internal data class WebModuleManifest(
     val sheets: JsonElement? = null,
     // how the rest of the app looks while it's on: corners, colours, taps, motion, covers, the whole screen and the startup
     val theme: JsonElement? = null,
+    // what moves over the app while it's on, rain, snow or its own pictures, and a scene of its own after mochy's launch animation; only read from a zip
+    val overlay: JsonElement? = null,
+    val opening: JsonElement? = null,
     // effects for the mixer: liveprog scripts in the zip, and for a module with its own code a native library (ModuleAudio.kt)
     val audio: JsonElement? = null,
     // which shelf it sits on and a few short tags, raw json so a list where a word was expected can't sink the manifest
@@ -82,6 +89,15 @@ internal data class WebModuleManifest(
             }
             return raw.map { it.trim() }.filter { it.isNotEmpty() && it.length <= 24 }.distinct().take(3)
         }
+
+    @Serializable
+    data class Support(
+        val url: String,
+        val icon: String? = null,
+        val message: String? = null,
+        val label: String? = null,
+        val afterStreams: List<Int> = emptyList(),
+    )
 
     @Serializable
     data class Setting(
@@ -182,7 +198,7 @@ internal data class WebModuleManifest(
     // anything that changes how mochy looks or what it shows: settings, players, a font, a glass, a nav bar, a mini player, floating lyrics, app background, sheet/menu style, pages, menu rows
     val changesLook: Boolean
         get() = look.isNotEmpty() || player != null || players != null || lockScreen != null || lockScreens != null || bar != null || mini != null || font != null || pages != null || actions != null || glass != null ||
-            floating != null || background != null || appBackground != null || sheet != null || menu != null || theme != null ||
+            floating != null || background != null || appBackground != null || sheet != null || menu != null || theme != null || overlay != null || opening != null ||
             settings.any { it.changesLook }
 
     /** brings effects for the mixer */
@@ -211,7 +227,7 @@ internal data class WebModuleManifest(
         }
 
         private val SiteKeys = listOf("start_url", "display", "short_name", "icons")
-        private val ModuleKeys = listOf("resources", "look", "player", "players", "lockScreen", "lockScreens", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu", "theme", "audio")
+        private val ModuleKeys = listOf("resources", "look", "player", "players", "lockScreen", "lockScreens", "bar", "mini", "font", "pages", "actions", "glass", "floating", "background", "appBackground", "sheet", "menu", "theme", "overlay", "opening", "audio")
 
         // people paste the manifest's own link as often as the service's, both end up as the service's base
         fun baseOf(link: String): String? {
@@ -222,7 +238,7 @@ internal data class WebModuleManifest(
             val uri = runCatching { URI(text) }.getOrNull() ?: return null
             if (uri.scheme !in setOf("https", "http") || uri.host.isNullOrBlank()) return null
             val path = uri.path.orEmpty().replace(Regex("/[^/]*\\.json$"), "").trimEnd('/')
-            return URI(uri.scheme, uri.userInfo, uri.host, uri.port, path, uri.query, null).toString().trimEnd('/')
+            return URI(uri.scheme, uri.userInfo, uri.host, uri.port, path, null, null).toString().trimEnd('/')
         }
 
         // localhost, 127.0.0.1 or a private ipv4 address (10.x, 172.16-31.x, 192.168.x, tailscale's 100.64-127.x) at the start of a bare link

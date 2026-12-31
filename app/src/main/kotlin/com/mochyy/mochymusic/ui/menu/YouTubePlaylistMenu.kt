@@ -2,7 +2,8 @@
 
 package com.mochyy.mochymusic.ui.menu
 
-import com.mochyy.mochymusic.ui.component.SheetHeaderGap
+import com.mochyy.mochymusic.ui.component.MenuGroupGap
+import com.mochyy.mochymusic.ui.component.MenuHeaderGap
 import com.mochyy.mochymusic.ui.component.SheetHeaderButton
 import com.mochyy.mochymusic.ui.component.SheetHeader
 import android.annotation.SuppressLint
@@ -15,14 +16,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,10 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.media3.exoplayer.offline.Download
-import androidx.media3.exoplayer.offline.DownloadRequest
-import androidx.media3.exoplayer.offline.DownloadService
 import coil3.compose.AsyncImage
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
@@ -75,7 +68,6 @@ import com.mochyy.mochymusic.db.entities.PlaylistSongMap
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.models.toMediaMetadata
-import com.mochyy.mochymusic.playback.ExoDownloadService
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.DefaultDialog
 import com.mochyy.mochymusic.ui.component.ListDialog
@@ -85,7 +77,8 @@ import com.mochyy.mochymusic.ui.component.NewAction
 import com.mochyy.mochymusic.ui.component.NewActionGrid
 import com.mochyy.mochymusic.ui.component.TopToaster
 import com.mochyy.mochymusic.ui.component.YouTubeListItem
-import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.component.menuFootRoom
+import com.mochyy.mochymusic.ui.theme.ExactCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.joinByBullet
 import com.mochyy.mochymusic.utils.makeTimeString
@@ -212,31 +205,19 @@ fun YouTubePlaylistMenu(
             }
         } else null,
     )
-    Spacer(Modifier.height(SheetHeaderGap))
+    MenuHeaderGap()
 
-    var downloadState by remember {
-        mutableIntStateOf(Download.STATE_STOPPED)
-    }
-    LaunchedEffect(songs) {
-        if (songs.isEmpty()) return@LaunchedEffect
-        downloadUtil.downloads.collect { downloads ->
-            downloadState =
-                if (songs.all { downloads[it.id]?.state == Download.STATE_COMPLETED })
-                    Download.STATE_COMPLETED
-                else if (songs.all {
-                        downloads[it.id]?.state == Download.STATE_QUEUED
-                                || downloads[it.id]?.state == Download.STATE_DOWNLOADING
-                                || downloads[it.id]?.state == Download.STATE_COMPLETED
-                    })
-                    Download.STATE_DOWNLOADING
-                else
-                    Download.STATE_STOPPED
-        }
-    }
+    val downloadState = com.mochyy.mochymusic.ui.screens.playlist.rememberSongsDownloadState(
+        remember(songs) { songs.map { it.id } }
+    )
     var showRemoveDownloadDialog by remember {
         mutableStateOf(false)
     }
     if (showRemoveDownloadDialog) {
+        // Finishing during a cancellation prompt must never turn it into deletion.
+        val removalState = remember {
+            if (downloadState == Download.STATE_COMPLETED) Download.STATE_COMPLETED else Download.STATE_DOWNLOADING
+        }
         DefaultDialog(
             onDismiss = { showRemoveDownloadDialog = false },
             content = {
@@ -258,14 +239,8 @@ fun YouTubePlaylistMenu(
                 TextButton(
                     onClick = {
                         showRemoveDownloadDialog = false
-                        songs.forEach { song ->
-                            DownloadService.sendRemoveDownload(
-                                context,
-                                ExoDownloadService::class.java,
-                                song.id,
-                                false
-                            )
-                        }
+                        downloadUtil.updatePlaylistDownloads(songs.map { it.id to it.title },
+                            removalState)
                     }
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -329,7 +304,7 @@ fun YouTubePlaylistMenu(
                                 contentDescription = null,
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(ThumbnailCornerRadius)),
+                                    .clip(ExactCornerShape(ThumbnailCornerRadius)),
                             )
                         }
                     },
@@ -354,7 +329,7 @@ fun YouTubePlaylistMenu(
             start = 0.dp,
             top = 0.dp,
             end = 0.dp,
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+            bottom = menuFootRoom(),
         ),
     ) {
         item {
@@ -542,7 +517,7 @@ fun YouTubePlaylistMenu(
             )
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
+        item { MenuGroupGap(12.dp) }
 
         item {
             Material3MenuGroup(
@@ -593,19 +568,7 @@ fun YouTubePlaylistMenu(
                                             )
                                         },
                                         onClick = {
-                                            songs.forEach { song ->
-                                                val downloadRequest =
-                                                    DownloadRequest.Builder(song.id, song.id.toUri())
-                                                        .setCustomCacheKey(song.id)
-                                                        .setData(song.title.toByteArray())
-                                                        .build()
-                                                DownloadService.sendAddDownload(
-                                                    context,
-                                                    ExoDownloadService::class.java,
-                                                    downloadRequest,
-                                                    false
-                                                )
-                                            }
+                                            downloadUtil.updatePlaylistDownloads(songs.map { it.id to it.title }, Download.STATE_STOPPED)
                                         }
                                     )
                                 }

@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.playlist
 
+import com.mochyy.mochymusic.ui.component.playlistDrop
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -212,8 +213,8 @@ fun LocalPlaylistScreen(
     val mixItFallback = remember(playlist?.playlist?.mixItFallback) {
         MixItFallbackMode.fromName(playlist?.playlist?.mixItFallback)
     }
-    val fallbackLabel = remember(mixItFallback, appTransitionMode, manualCrossfadeDuration) {
-        fallbackDisplayLabel(mixItFallback, appTransitionMode, manualCrossfadeDuration.roundToInt())
+    val fallbackLabel = remember(context, mixItFallback, appTransitionMode, manualCrossfadeDuration) {
+        fallbackDisplayLabel(context, mixItFallback, appTransitionMode, manualCrossfadeDuration.roundToInt())
     }
     val activeCustomCount = remember(songs, transitions) {
         if (songs.size < 2 || transitions.isEmpty()) 0
@@ -252,8 +253,7 @@ fun LocalPlaylistScreen(
         } else {
             withContext(Dispatchers.Default) {
                 songs.filter { song ->
-                    song.song.song.title.contains(queryText, ignoreCase = true) ||
-                        song.song.artists.fastAny { it.name.contains(queryText, ignoreCase = true) }
+                    song.song.matchesMetadata(queryText)
                 }
             }
         }
@@ -277,7 +277,7 @@ fun LocalPlaylistScreen(
         selection.clear()
     }
 
-    val downloadState = rememberSongsDownloadState(remember(songs) { songs.map { it.song.id } })
+    val downloadState = rememberSongsDownloadState(remember(songs) { songs.filterNot { it.song.song.isLocal || it.song.song.localUri != null }.map { it.song.id } })
 
     val editable: Boolean = playlist?.playlist?.isEditable == true
     // unlocking from the menu turns the rows into drag handles; the bar's tick locks them again
@@ -528,24 +528,7 @@ fun LocalPlaylistScreen(
                     onDownload = {
                         when (downloadState) {
                             Download.STATE_COMPLETED -> showRemoveDownloadDialog = true
-                            Download.STATE_DOWNLOADING -> {
-                                // cancel stops what's still on its way, songs that already finished (here or from another playlist) stay downloaded
-                                val finished = downloadUtil.downloads.value
-                                songs.filterNot { finished[it.song.id]?.state == Download.STATE_COMPLETED }.forEach { song ->
-                                    DownloadService.sendRemoveDownload(context, ExoDownloadService::class.java, song.song.id, false)
-                                }
-                            }
-                            else -> {
-                                // imported files are already on the phone, with nothing online to download
-                                songs.filterNot { it.song.song.isLocal }.forEach { song ->
-                                    val downloadRequest = DownloadRequest
-                                        .Builder(song.song.id, song.song.id.toUri())
-                                        .setCustomCacheKey(song.song.id)
-                                        .setData(song.song.song.title.toByteArray())
-                                        .build()
-                                    DownloadService.sendAddDownload(context, ExoDownloadService::class.java, downloadRequest, false)
-                                }
-                            }
+                            else -> toggleSongsDownload(downloadUtil, songs.map { it.song }, downloadState)
                         }
                     },
                     onQueue = {
@@ -692,6 +675,8 @@ fun LocalPlaylistScreen(
                     .align(Alignment.BottomCenter),
             )
         },
+        // songs carried here from somewhere else drop anywhere on the page
+        modifier = Modifier.playlistDrop(playlist, wholePage = true),
     ) {
         val currentPlaylist = playlist
         if (currentPlaylist == null) {
@@ -1161,9 +1146,12 @@ private fun queueMatchesPlaylistOrder(
     return true
 }
 
-private fun playlistSortLabel(type: PlaylistSongSortType): Int = when (type) {
+internal fun playlistSortLabel(type: PlaylistSongSortType): Int = when (type) {
     PlaylistSongSortType.CUSTOM -> R.string.sort_by_custom
     PlaylistSongSortType.CREATE_DATE -> R.string.sort_by_create_date
+    PlaylistSongSortType.YEAR -> R.string.sort_by_year
+    PlaylistSongSortType.DURATION -> R.string.sort_by_track_duration
+    PlaylistSongSortType.ALBUM -> R.string.song_edit_album
     PlaylistSongSortType.NAME -> R.string.sort_by_name
     PlaylistSongSortType.ARTIST -> R.string.sort_by_artist
     PlaylistSongSortType.PLAY_TIME -> R.string.sort_by_play_time

@@ -1,6 +1,8 @@
 package com.mochyy.mochymusic.ui.player
 
+import com.mochyy.mochymusic.ui.player.customize.FullCoverLiftDp
 import com.mochyy.mochymusic.ui.player.customize.coverArtBoxF
+import com.mochyy.mochymusic.ui.player.customize.coverCardF
 import com.mochyy.mochymusic.ui.player.customize.turntableLeftOffset
 import com.mochyy.mochymusic.ui.player.customize.turntableStageWidth
 import com.mochyy.mochymusic.ui.player.customize.turntableTopPadding
@@ -16,6 +18,25 @@ class PlayerCoverLayoutTest {
         assertEquals(342f, box.width, 0.001f)
         assertEquals(342f, box.height, 0.001f)
         assertTrue(box.y + box.height <= region)
+    }
+
+    @Test
+    fun `the square the full cover turns into is as wide as the title row and stays clear of the title`() {
+        val card = coverCardF(width = 393f, height = 850f, statusTop = 32f, unit = 1f)
+        assertEquals(32f, card.x, 0.001f)
+        assertEquals(393f - 64f, card.width, 0.001f)
+        assertEquals(card.width, card.height, 0.001f)
+        // the title starts right under this line, twenty more dp of padding in it
+        val title = 850f * 0.63f - FullCoverLiftDp
+        assertTrue(card.y >= 32f)
+        assertTrue(card.y + card.height <= title - 8f)
+    }
+
+    @Test
+    fun `the square keeps its shape on a short screen`() {
+        val card = coverCardF(width = 690f, height = 828f, statusTop = 32f, unit = 1f)
+        assertEquals(card.width, card.height, 0.001f)
+        assertTrue(card.y + card.height <= 828f * 0.63f - FullCoverLiftDp)
     }
 
     @Test

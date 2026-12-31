@@ -9,7 +9,7 @@
     <string name="aq_section_download">Скачивание</string>
     <string name="aq_section_provider">Источник</string>
     <string name="aq_youtube_status_on">Воспроизводит то, чего нет в других источниках</string>
-    <string name="aq_youtube_status_off_none">Выключено, а другие источники не выбраны — треки не будут играть</string>
+    <string name="aq_youtube_status_off_none">Выключено, а другие источники не выбраны - треки не будут играть</string>
     <string name="aq_youtube_status_off">Выключено: треки, которых нет в других источниках, пропускаются</string>
     <string name="aq_quality_auto">Авто</string>
     <string name="aq_quality_high">Высокое</string>

@@ -1404,7 +1404,18 @@ interface DatabaseDao {
     }.map { it.reversed(descending) }
 
     @Transaction
-    @Query("SELECT * FROM song WHERE title LIKE '%' || :query || '%' AND inLibrary IS NOT NULL LIMIT :previewSize")
+    @Query("""
+        SELECT s.* FROM song s
+        WHERE (s.inLibrary IS NOT NULL OR s.isLocal = 1 OR s.isDownloaded = 1) AND (
+            s.title LIKE '%' || :query || '%' OR s.albumName LIKE '%' || :query || '%'
+            OR s.genre LIKE '%' || :query || '%' OR CAST(s.year AS TEXT) = :query
+            OR EXISTS (SELECT 1 FROM song_artist_map m JOIN artist a ON a.id = m.artistId
+                       WHERE m.songId = s.id AND a.name LIKE '%' || :query || '%')
+        )
+        ORDER BY CASE WHEN s.title = :query COLLATE NOCASE THEN 0
+                      WHEN s.title LIKE :query || '%' THEN 1 ELSE 2 END, s.title COLLATE NOCASE
+        LIMIT :previewSize
+    """)
     fun searchSongs(
         query: String,
         previewSize: Int = Int.MAX_VALUE,
@@ -1694,6 +1705,10 @@ interface DatabaseDao {
     /** every fetched lyric (and every saved "not found") goes, so they're looked up again; ones from [keepProviders] stay */
     @Query("DELETE FROM lyrics WHERE provider NOT IN (:keepProviders)")
     fun clearFetchedLyrics(keepProviders: List<String>): Int
+
+    /** forgets which songs had no lyrics, the lyrics that were found stay */
+    @Query("DELETE FROM lyrics WHERE lyrics = :notFound")
+    fun clearLyricsMisses(notFound: String = LyricsEntity.LYRICS_NOT_FOUND): Int
 
     @Transaction
     fun insert(

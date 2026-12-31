@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mix It effects -->
+    <string name="mixit_effect_none_desc">Chỉ có đường cong âm lượng sạch, không thêm hiệu ứng âm thanh</string>
+    <string name="mixit_effect_crossfade_short">Mờ</string>
+    <string name="mixit_effect_crossfade_desc">Hòa trộn mượt mà, tự nhiên với phần âm cao dịu nhẹ</string>
+    <string name="mixit_effect_echo_short">Đáp</string>
+    <string name="mixit_effect_echo_desc">Tiếng vọng lặp theo nhịp, kéo dài mượt mà sang bài kế tiếp</string>
+    <string name="mixit_effect_dub_echo_label">Vọng Dub</string>
+    <string name="mixit_effect_dub_echo_short">Dub</string>
+    <string name="mixit_effect_dub_echo_desc">Tiếng vọng nảy qua lại hai kênh trái-phải với những lần lặp ấm và tối</string>
+    <string name="mixit_effect_reverb_short">Dội</string>
+    <string name="mixit_effect_reverb_desc">Đuôi vang rộng như hội trường, hòa tan bài hát vào không gian</string>
+    <string name="mixit_effect_low_pass_label">Quét thông thấp</string>
+    <string name="mixit_effect_low_pass_short">LPF</string>
+    <string name="mixit_effect_low_pass_desc">Cú quét trầm ấm, mờ như nhạc phát từ sau bức tường hộp đêm</string>
+    <string name="mixit_effect_high_pass_label">Nâng thông cao</string>
+    <string name="mixit_effect_high_pass_short">HPF</string>
+    <string name="mixit_effect_high_pass_desc">Cú quét thoáng nhẹ hút phần trầm ra để cú drop tiếp theo đập mạnh</string>
+    <string name="mixit_effect_backspin_label">Quay ngược đĩa than</string>
+    <string name="mixit_effect_backspin_short">Lùi</string>
+    <string name="mixit_effect_backspin_desc">Màn kéo ngược đĩa than kinh điển của DJ ngay trước khi bài kế tiếp cất lên</string>
+    <string name="mixit_effect_tape_stop_short">Hết</string>
+    <string name="mixit_effect_tape_stop_desc">Làm chậm bài hát cho đến khi dừng hẳn như tắt máy quay đĩa than</string>
+    <string name="mixit_effect_loop_roll_label">Lặp vòng</string>
+    <string name="mixit_effect_loop_roll_short">Lặp</string>
+    <string name="mixit_effect_loop_roll_desc">Nhịp lặp nhanh dần dần (1 → 1/2 → 1/4 → 1/8) dẫn vào cú drop</string>
+    <string name="mixit_effect_stutter_gate_label">Cắt nhịp</string>
+    <string name="mixit_effect_stutter_gate_short">Cắt</string>
+    <string name="mixit_effect_stutter_gate_desc">Bộ chia âm theo nhịp, nhấp nhô đúng theo rãnh nhạc</string>
+    <string name="mixit_effect_riser_label">Dâng năng lượng</string>
+    <string name="mixit_effect_riser_short">Lên</string>
+    <string name="mixit_effect_riser_desc">Tiếng nhiễu trắng quét dâng lên, tạo cao trào dẫn vào bài kế tiếp</string>
+    <string name="mixit_effect_phaser_label">Lướt Phaser</string>
+    <string name="mixit_effect_phaser_short">Pha</string>
+    <string name="mixit_effect_phaser_desc">Vòng xoáy stereo vù vù như tiếng máy bay lướt qua đoạn chuyển</string>
+    <string name="mixit_effect_lofi_melt_label">Tan chảy Lo-Fi</string>
+    <string name="mixit_effect_lofi_melt_short">Lo-Fi</string>
+    <string name="mixit_effect_lofi_melt_desc">Chất âm hoài cổ ấm áp bị nghiền bit, tan chảy dần qua bản mix</string>
+    <string name="mixit_effect_orbit_label">Quỹ đạo 3D</string>
+    <string name="mixit_effect_orbit_short">Quỹ</string>
+    <string name="mixit_effect_orbit_desc">Chuyển động stereo không gian xoay vòng quanh đôi tai bạn</string>
+    <string name="mixit_effect_dampen_short">Xa</string>
+    <string name="mixit_effect_dampen_desc">Nhẹ nhàng đẩy bài hát ra xa phía sau bài đang vào</string>
+
+    <!-- Beat match modes -->
+    <string name="mixit_bm_auto_label">Tự động thông minh</string>
+    <string name="mixit_bm_auto_sub">Tự động khóa nhịp khi tốc độ hai bài gần nhau</string>
+    <string name="mixit_bm_match_out_label">Khớp theo Bài 1</string>
+    <string name="mixit_bm_match_out_sub">Điều chỉnh Bài 2 để khớp nhịp của Bài 1 trong lúc trộn</string>
+    <string name="mixit_bm_match_in_label">Khớp theo Bài 2</string>
+    <string name="mixit_bm_match_in_sub">Tăng tốc nhẹ Bài 1 lên nhịp của Bài 2 trước khi trộn</string>
+    <string name="mixit_bm_off_label">Tốc độ gốc</string>
+    <string name="mixit_bm_off_sub">Không bao giờ đổi tốc độ phát của cả hai bài</string>
+
+    <!-- Unconfigured pair fallback modes -->
+    <string name="mixit_fallback_default_label">Thiết lập chuyển bài của bạn</string>
+    <string name="mixit_fallback_default_desc">Theo lựa chọn của bạn trong Cài đặt → Chuyển bài (mặc định là CrossMix)</string>
+    <string name="mixit_fallback_crossmix_desc">Đoạn chuyển DJ tự động thông minh cho các bài chưa cấu hình</string>
+    <string name="mixit_fallback_auto_desc">Chuyển mờ mượt 5 giây đơn giản giữa các bài chưa cấu hình</string>
+    <string name="mixit_no_transition">Không chuyển bài</string>
+    <string name="mixit_fallback_off_desc">Phát thẳng các bài chưa cấu hình, không chồng tiếng</string>
+
+    <!-- One-tap DJ presets -->
+    <string name="mixit_preset_smooth_blend_title">Hòa trộn mượt mà</string>
+    <string name="mixit_preset_smooth_blend_subtitle">Chuyển mờ cân bằng, nhẹ nhàng với phần bàn giao trầm gọn gàng</string>
+    <string name="mixit_preset_club_bass_swap_title">Đổi trầm hộp đêm</string>
+    <string name="mixit_preset_club_bass_swap_subtitle">Hai bài chạy song hành rồi tiếng kick đổi đúng ngay trên nhịp</string>
+    <string name="mixit_preset_echo_drop_title">Drop vọng</string>
+    <string name="mixit_preset_echo_drop_subtitle">Bài 1 vọng dần ra theo nhịp khi Bài 2 vào gọn gàng</string>
+    <string name="mixit_preset_filter_ride_title">Lướt bộ lọc</string>
+    <string name="mixit_preset_filter_ride_subtitle">Bài 1 tan chảy ấm áp qua thông thấp trong khi Bài 2 mở ra sáng rõ</string>
+    <string name="mixit_preset_dreamy_reverb_title">Reverb mơ màng</string>
+    <string name="mixit_preset_dreamy_reverb_subtitle">Màn vang hội trường bồng bềnh hòa tan hai bầu không khí làm một</string>
+    <string name="mixit_preset_vinyl_backspin_title">Quay ngược đĩa than</string>
+    <string name="mixit_preset_vinyl_backspin_subtitle">Cú kéo ngược đĩa than nhanh của DJ dẫn thẳng vào bài kế tiếp</string>
+    <string name="mixit_preset_tape_stop_drop_title">Dừng băng</string>
+    <string name="mixit_preset_tape_stop_drop_subtitle">Máy quay tắt dần rồi dừng hẳn, sau đó Bài 2 đổ vào mạnh mẽ</string>
+    <string name="mixit_preset_hype_loop_roll_title">Lặp vòng bùng nổ</string>
+    <string name="mixit_preset_hype_loop_roll_subtitle">Nhịp cuộn dồn dập liên hồi dẫn thẳng vào cú drop</string>
+    <string name="mixit_preset_lofi_melt_title">Tan chảy Lo-Fi</string>
+    <string name="mixit_preset_lofi_melt_subtitle">Ánh lấp lánh hoài cổ bị nghiền tan vào bài kế tiếp</string>
+    <string name="mixit_preset_spatial_orbit_title">Quỹ đạo 3D</string>
+    <string name="mixit_preset_spatial_orbit_subtitle">Hai bài xoay vòng quanh đầu bạn khi đổi chỗ cho nhau</string>
+
+    <!-- Mix It editor and deck UI -->
+    <string name="mixit_badge_fx">FX</string>
+    <string name="mixit_badge_mix">Trộn</string>
+    <string name="mixit_fx_label">" · Hiệu ứng: %1$s"</string>
+    <string name="mixit_effects_song1_title">Bài 1 · %1$s</string>
+    <string name="mixit_effects_song2_title">Bài 2 · %1$s</string>
+    <string name="mixit_song1">Bài 1</string>
+    <string name="mixit_song2">Bài 2</string>
+    <string name="mixit_stem_full">Toàn bộ</string>
+    <string name="mixit_stem_no_voice">Không giọng</string>
+    <string name="mixit_stem_no_bass">Không trầm</string>
+    <string name="mixit_stem_vocals">Giọng hát</string>
+    <string name="mixit_stem_cut">CẮT</string>
+    <string name="mixit_beats_count">%1$d nhịp</string>
+    <string name="mixit_auto_percent">Tự động · %1$d%%</string>
+    <string name="mixit_sync_tag_lock">KHÓA</string>
+    <string name="mixit_sync_tag_free">TỰ DO</string>
+    <string name="mixit_tempo_synced">%1$d BPM · Đã đồng bộ</string>
+    <string name="mixit_tempo_speed_percent">Tốc độ %1$d%%</string>
+    <string name="mixit_tempo_match_song1">Khớp → Bài 1</string>
+    <string name="mixit_tempo_match_song2">Khớp → Bài 2</string>
+    <string name="mixit_tempo_free_sync">Đồng bộ tự do</string>
+    <string name="mixit_tempo_sync_off">Tắt đồng bộ</string>
+    <string name="mixit_custom_fade">Chuyển mờ tùy chỉnh</string>
+    <string name="mixit_crossfade_seconds">Chuyển mờ · %1$d giây</string>
+    <string name="mixit_duration_beats_seconds">%1$d nhịp · %2$s</string>
+</resources>

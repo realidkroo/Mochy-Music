@@ -6,6 +6,9 @@ import com.mochyy.mochymusic.module.SourceStream
 import com.mochyy.mochymusic.module.TrackQuery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,18 +53,14 @@ sealed interface ProviderSwitchState {
     data class Done(val providerId: String) : ProviderSwitchState
 }
 
-/** moves the playing song to a picked provider: stop, ask up to 20 times in a minute, reload at the same spot or from the start */
-// the service's scope is read on every switch: it's replaced when the service comes back after being stopped
+/** Resolve in the background and sample playback intent only when committing a switch. */
 class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: Host) {
 
     interface Host {
         /** the song playing, null when there's nothing to move */
         fun currentMediaId(): String?
 
-        /** stops playback and says whether it was playing, so a failed switch can carry on */
-        fun holdPlayback(): Boolean
-
-        fun resumePlayback()
+        fun wantsPlayback(): Boolean
 
         /** one try at the provider; null when it didn't have the song or didn't answer */
         suspend fun resolve(providerId: String, mediaId: String): ForcedRoute?
@@ -83,76 +82,60 @@ class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: 
 
     private var job: Job? = null
 
-    fun force(providerId: String) {
-        val mediaId = host.currentMediaId() ?: return
-        job?.cancel()
-        job = scope().launch {
-            val wasPlaying = host.holdPlayback()
-            _state.value = ProviderSwitchState.Working(providerId, 1, MaxTries)
-            val route = withTimeoutOrNull(DeadlineMs) {
-                var found: ForcedRoute? = null
-                for (attempt in 1..MaxTries) {
-                    _state.value = ProviderSwitchState.Working(providerId, attempt, MaxTries)
-                    found = runCatching { host.resolve(providerId, mediaId) }
-                        .onFailure { Timber.tag(Tag).w(it, "$providerId try $attempt failed for $mediaId") }
-                        .getOrNull()
-                    if (found != null) break
-                    // a little longer between each try, so a server that's waking up gets the chance
-                    delay((attempt * 400L).coerceAtMost(3_000L))
-                }
-                found
-            }
-            // the song changed under the switch: nothing to move any more
-            if (host.currentMediaId() != mediaId) {
-                _state.value = ProviderSwitchState.Idle
-                return@launch
-            }
-            if (route == null) {
-                _state.value = ProviderSwitchState.Failed(providerId)
-                if (wasPlaying) host.resumePlayback()
-                return@launch
-            }
-            host.switchTo(mediaId, route, wasPlaying, fromStart = false)
-            _state.value = ProviderSwitchState.Done(providerId)
-        }
-    }
+    fun force(providerId: String) = change(providerId, false) { host.resolve(providerId, it) }
 
-    /** force-switches the playing song (including local files) to a specific manually-searched match and plays from the start */
     fun forceWithQuery(
         providerId: String,
         query: TrackQuery,
         videoId: String? = null,
         fromStart: Boolean = true,
-    ) {
+    ) = change(providerId, fromStart) { host.resolveWithQuery(providerId, it, query, videoId) }
+
+    private fun change(providerId: String, fromStart: Boolean, resolve: suspend (String) -> ForcedRoute?) {
         val mediaId = host.currentMediaId() ?: return
         job?.cancel()
-        job = scope().launch {
-            val wasPlaying = host.holdPlayback()
-            _state.value = ProviderSwitchState.Working(providerId, 1, SearchMaxTries)
-            val route = withTimeoutOrNull(SearchDeadlineMs) {
-                var found: ForcedRoute? = null
-                for (attempt in 1..SearchMaxTries) {
-                    _state.value = ProviderSwitchState.Working(providerId, attempt, SearchMaxTries)
-                    found = runCatching { host.resolveWithQuery(providerId, mediaId, query, videoId) }
-                        .onFailure { Timber.tag(Tag).w(it, "$providerId search pick try $attempt failed for $mediaId") }
-                        .getOrNull()
-                    if (found != null) break
-                    delay((attempt * 350L).coerceAtMost(1_500L))
+        val service = scope()
+        job = service.launch {
+            for (attempt in 1..MaxTries) {
+                if (host.currentMediaId() != mediaId) break
+                _state.value = ProviderSwitchState.Working(providerId, attempt, MaxTries)
+                // Bound the wait even for modules whose network calls ignore cancellation.
+                val request = service.async {
+                    try {
+                        resolve(mediaId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.tag(Tag).w(e, "Provider %s failed on attempt %d", providerId, attempt)
+                        null
+                    }
                 }
-                found
+                val route = try {
+                    withTimeoutOrNull(6_000L) { request.await() }
+                } catch (e: CancellationException) {
+                    ensureActive()
+                    null
+                } finally {
+                    request.cancel()
+                }
+                if (host.currentMediaId() != mediaId) break
+                ensureActive()
+                if (route != null) {
+                    host.switchTo(mediaId, route, host.wantsPlayback(), fromStart)
+                    _state.value = ProviderSwitchState.Done(providerId)
+                    return@launch
+                }
+                if (attempt < MaxTries) delay(350L)
             }
-            if (host.currentMediaId() != mediaId) {
-                _state.value = ProviderSwitchState.Idle
-                return@launch
-            }
-            if (route == null) {
-                _state.value = ProviderSwitchState.Failed(providerId)
-                if (wasPlaying) host.resumePlayback()
-                return@launch
-            }
-            host.switchTo(mediaId, route, play = true, fromStart = fromStart)
-            _state.value = ProviderSwitchState.Done(providerId)
+            _state.value = if (host.currentMediaId() == mediaId) ProviderSwitchState.Failed(providerId)
+                else ProviderSwitchState.Idle
         }
+    }
+
+    fun cancel() {
+        job?.cancel()
+        job = null
+        _state.value = ProviderSwitchState.Idle
     }
 
     /** the sheet closed: a finished or failed switch has said what it had to */
@@ -162,9 +145,7 @@ class ProviderSwitch(private val scope: () -> CoroutineScope, private val host: 
 
     companion object {
         private const val Tag = "ProviderSwitch"
-        const val MaxTries = 20
-        const val DeadlineMs = 60_000L
-        const val SearchMaxTries = 5
-        const val SearchDeadlineMs = 20_000L
+        const val MaxTries = 2
+        const val SearchMaxTries = MaxTries
     }
 }

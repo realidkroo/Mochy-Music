@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Playlist / artist / search UI sweep -->
+    <string name="sweep_ui1_creators_two">%1$s &amp; %2$s</string>
+    <string name="sweep_ui1_creators_more">%1$s, %2$s &amp; %3$d more</string>
+    <string name="sweep_ui1_artist_albums_title">%1$s albums</string>
+    <string name="sweep_ui1_artist_songs_in_library">%1$s in your library</string>
+    <plurals name="sweep_ui1_track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+
+    <!-- Import & sync status / export -->
+    <string name="sweep_ui1_reading_source_playlist">Reading the %1$s playlist…</string>
+    <string name="sweep_ui1_link_source">link</string>
+    <string name="sweep_ui1_reading_file">Reading the file…</string>
+    <string name="sweep_ui1_file_too_big">That file is too big to be a playlist export.</string>
+    <string name="sweep_ui1_no_songs_in_file">No songs in that file. It needs a header row with at least a \"Track name\" column.</string>
+    <string name="sweep_ui1_couldnt_read_csv">Couldn\'t read that file. Make sure it\'s a .csv export.</string>
+    <string name="sweep_ui1_couldnt_open_file">Couldn\'t open that file</string>
+    <string name="sweep_ui1_couldnt_write_file">Couldn\'t write the file</string>
+    <string name="sweep_ui1_export_done">Exported %1$d liked songs and %2$d playlists (%3$d songs).</string>
+    <string name="sweep_ui1_export_failed">Export failed: %1$s</string>
+
+    <!-- Artist release card -->
+    <string name="sweep_ui1_artist_highlight">Highlight</string>
+    <string name="sweep_ui1_release_single">Single</string>
+
+    <!-- iPod library -->
+    <string name="sweep_ui1_ipod_album_load_failed">Couldn\'t load this album, check your connection</string>
+
+    <!-- Genre descriptions -->
+    <string name="sweep_ui1_genre_chill">Low-tempo, low-pressure listening - downtempo electronica, soft indie, quiet soul and lo-fi beats. The idea grew out of 90s club chill-out rooms, where DJs kept a second, slower room running beside the dancefloor, and it has been shorthand for unhurried music ever since.</string>
+    <string name="sweep_ui1_genre_commute">Music built for the trip in between: steady tempos, strong hooks and songs that survive traffic noise and a pair of cheap earbuds. Leans on pop, hip-hop and familiar catalogue rather than anything that needs close attention.</string>
+    <string name="sweep_ui1_genre_energize">High-tempo, high-drive tracks for when you need lifting - dance, pop-punk, big-room electronic and up-tempo hip-hop. Chosen for momentum: fast tempos, bright production and choruses that arrive early.</string>
+    <string name="sweep_ui1_genre_feel_good">Warm, major-key, unironically happy music, drawn from soul, funk, disco and bright pop across every decade. Less about a genre than about a guarantee - nothing here is going to bring the mood down.</string>
+    <string name="sweep_ui1_genre_focus">Music engineered to stay in the background: ambient, modern classical, instrumental hip-hop and minimal electronica. Largely wordless on purpose, since lyrics compete with reading and writing for the same part of your attention.</string>
+    <string name="sweep_ui1_genre_gaming">Long-session listening for play - electronic, synthwave, metal, phonk and orchestral game scores. Built to hold up over hours without either dropping the intensity or demanding you follow it.</string>
+    <string name="sweep_ui1_genre_party">Dancefloor music: house, hip-hop, Latin, Afrobeats and pop that everyone already knows the words to. Sequenced for a room rather than for headphones - familiar, loud and relentless.</string>
+    <string name="sweep_ui1_genre_romance">Slow songs about wanting someone, from classic soul and quiet storm through to contemporary R&amp;B and singer-songwriter ballads. The lineage runs from 50s doo-wop and Motown straight into modern bedroom pop.</string>
+    <string name="sweep_ui1_genre_sad">Music for sitting with it rather than shaking it off - ballads, breakup songs, slowcore, torch songs and melancholy indie. Minor keys, slow tempos and lyrics that do not resolve.</string>
+    <string name="sweep_ui1_genre_sleep">Quiet, slow and mostly beatless: ambient drones, piano, soft strings and nature-adjacent textures. Descends from Brian Eno\'s Music for Airports (1978) and the idea that music can be as ignorable as it is interesting.</string>
+    <string name="sweep_ui1_genre_workout">Tempo-driven music for training - typically 120–150 BPM, where most people\'s running cadence sits. Hip-hop, EDM, hard rock and drill, picked for a steady pulse and a constant push.</string>
+    <string name="sweep_ui1_genre_african">The music of a continent, not a single sound: Afrobeats from Lagos and Accra, amapiano from South Africa, highlife, soukous, and Afrobeat proper - the horn-driven, politically charged style Fela Kuti built in 1970s Nigeria.</string>
+    <string name="sweep_ui1_genre_arabic">From the orchestral tarab of Umm Kulthum and Abdel Halim Hafez to modern Khaleeji pop and Egyptian mahraganat. Built on maqam - a modal system with intervals smaller than the Western semitone, which is why it can sound unplaceable at first.</string>
+    <string name="sweep_ui1_genre_blues">Born in the Mississippi Delta around 1900 out of work songs, field hollers and spirituals. Its twelve-bar form, blue notes and call-and-response are the direct foundation of jazz, R&amp;B, rock and roll and almost everything after.</string>
+    <string name="sweep_ui1_genre_bollywood_indian">Film music as the mainstream: playback singers, huge arrangements and songs written for the screen, alongside classical Hindustani and Carnatic traditions, bhangra, and independent Indian pop.</string>
+    <string name="sweep_ui1_genre_country">American vernacular music out of the rural South, tracing to 1920s string bands and the 1927 Bristol sessions that recorded Jimmie Rodgers and the Carter Family. Narrative lyrics, plain language, and a straight line from honky-tonk to today\'s stadium country.</string>
+    <string name="sweep_ui1_genre_dance_electronic">Music made from machines for rooms full of people - Chicago house and Detroit techno in the 80s, then rave, trance, garage, dubstep and everything the festival circuit has produced since.</string>
+    <string name="sweep_ui1_genre_decades">The catalogue by era. Each decade collects what actually charted and what outlasted it - useful both as nostalgia and as a way of hearing how quickly the mainstream moves.</string>
+    <string name="sweep_ui1_genre_family">Music for listening together with children in the room: soundtracks, sing-alongs and pop chosen for being genuinely all-ages rather than merely inoffensive.</string>
+    <string name="sweep_ui1_genre_folk_acoustic">Songs carried by voice and unamplified instruments, from traditional ballads through the 60s revival - Dylan, Baez, Nick Drake - to contemporary singer-songwriters. Words first, arrangement second.</string>
+    <string name="sweep_ui1_genre_hip_hop">From block parties in the 1970s Bronx, where DJ Kool Herc looped the breaks off funk records, into the dominant popular music on earth. Four elements - MCing, DJing, breaking and graffiti - of which the first two became the record industry.</string>
+    <string name="sweep_ui1_genre_indie_alternative">What sat outside the majors, then became its own mainstream: post-punk, college rock, 90s alternative, and the 2000s indie wave. Defined originally by who released it, and later by a sound.</string>
+    <string name="sweep_ui1_genre_j_pop">Japanese popular music as a self-contained ecosystem - idol groups, anime and drama tie-ins, city pop\'s 80s revival, and a domestic market big enough that it has never needed to sound like anywhere else.</string>
+    <string name="sweep_ui1_genre_jazz">New Orleans, early 1900s: blues and ragtime meeting brass-band instrumentation. Improvisation is the point, and the tradition runs through swing, bebop, modal, free and fusion without ever settling.</string>
+    <string name="sweep_ui1_genre_k_pop">South Korean pop built on an intensive training and A&amp;R system, fusing Western pop, hip-hop and R&amp;B with heavy choreography and visual production. A global export industry since roughly 2010.</string>
+    <string name="sweep_ui1_genre_latin">Reggaeton, salsa, bachata, cumbia, regional Mexican and Latin pop - Caribbean, South American and Mexican traditions that now sit permanently in the global charts.</string>
+    <string name="sweep_ui1_genre_metal">Heavier, louder and faster than the blues rock it came from: Black Sabbath in 1970 downtuning into something genuinely menacing, then splintering into thrash, death, black, doom and metalcore.</string>
+    <string name="sweep_ui1_genre_pop">Whatever the mainstream currently is. Defined by intent rather than instruments - written for maximum reach, built on hooks, and constantly absorbing whatever is working in other genres.</string>
+    <string name="sweep_ui1_genre_rnb_soul">Rhythm and blues out of the 1940s, then soul as gospel technique applied to secular songs - Motown, Stax, Philadelphia. Contemporary R&amp;B keeps the vocal tradition over slower, more electronic production.</string>
+    <string name="sweep_ui1_genre_reggae">Jamaica, late 1960s: ska and rocksteady slowed down, the emphasis moved to the offbeat, the bass pushed to the front. Also the birthplace of dub, and through it, of remix culture itself.</string>
+    <string name="sweep_ui1_genre_rock">The electric guitar as the centre of popular music, from 50s rock and roll through the British Invasion, hard rock, punk, and alternative. Broad enough to be almost meaningless and specific enough to be unmistakable.</string>
+    <string name="sweep_ui1_genre_soundtracks_musicals">Music written to serve something else - film scores, stage musicals and game soundtracks. Composed to picture and to plot, which is why it works differently on its own.</string>
+    <string name="sweep_ui1_genre_fallback">Featured playlists, albums and artists in %1$s.</string>
+</resources>

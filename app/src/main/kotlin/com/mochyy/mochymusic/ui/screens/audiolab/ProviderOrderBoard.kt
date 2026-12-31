@@ -6,8 +6,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -78,6 +76,8 @@ import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.graph.StackRow
 import com.mochyy.mochymusic.ui.component.HapticCue
 import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.settings.appmanager.StackIconView
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -481,8 +481,8 @@ private fun FormatChip(label: String) {
 
 // the format and bitrate a provider gives at a quality, as the card's chips and the sheet's values write them
 internal fun providerFormatTags(row: StackRow, slot: Slot, quality: QualityView?, metered: Boolean): List<String> {
-    if (row.needsSignIn) return listOf("SIGN IN")
-    if (!row.usable) return listOf("OFF")
+    if (row.needsSignIn) return listOf(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_provider_sign_in))
+    if (!row.usable) return listOf(com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_provider_off))
     val picked = quality?.picked
     return formatTags(row.id, slot, picked, quality?.options?.firstOrNull { it.id == picked }?.label, metered)
 }

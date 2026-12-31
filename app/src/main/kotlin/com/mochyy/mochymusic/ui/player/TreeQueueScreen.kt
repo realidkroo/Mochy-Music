@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.ui.player
 
+import com.mochyy.mochymusic.ui.component.queuePick
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -357,6 +359,7 @@ private fun TreeTrackRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .fillMaxWidth()
+            .queuePick(item)
             .background(if (active) accent else Color.Transparent)
             .clickable(enabled = !active, onClick = onPlay)
             .padding(horizontal = 4.dp, vertical = 5.dp),

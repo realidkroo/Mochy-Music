@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.modules.local
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.LookModule
 import com.mochyy.mochymusic.module.ModuleArt
@@ -26,13 +28,13 @@ import com.mochyy.mochymusic.modules.web.WebModuleManifest
 import com.mochyy.mochymusic.modules.web.resolveModuleArt
 import java.io.File
 
-internal class LocalModule(private val manifest: WebModuleManifest, files: File?) : LookModule, ModuleArt, ModuleFields, ModuleIdentity, SkinSource, FieldRanges, AudioModule {
+internal class LocalModule(val manifest: WebModuleManifest, files: File?) : LookModule, ModuleArt, ModuleFields, ModuleIdentity, SkinSource, FieldRanges, AudioModule {
 
     override val info = ModuleInfo(
         id = idFor(manifest),
         name = manifest.name.ifBlank { manifest.id },
         version = manifest.version.ifBlank { "1" },
-        description = manifest.description.ifBlank { "Added from a file" },
+        description = manifest.description.ifBlank { App.string(R.string.s3_local_module_added_from_file) },
         author = manifest.author,
     )
 
@@ -42,6 +44,7 @@ internal class LocalModule(private val manifest: WebModuleManifest, files: File?
         floating = manifest.floating, background = manifest.background, appBackground = manifest.appBackground,
         sheet = manifest.sheet, menu = manifest.menu, sheets = manifest.sheets, theme = manifest.theme,
         lockScreen = manifest.lockScreen, lockScreens = manifest.lockScreens,
+        overlay = manifest.overlay, opening = manifest.opening,
     )
 
     // a zip of effects alone is no look, so it isn't listed among them

@@ -9,4 +9,6 @@
     android:widgetCategory="home_screen"
     android:minResizeWidth="110dp"
     android:minResizeHeight="110dp"
-    android:resizeMode="horizontal|vertical" />
+    android:resizeMode="horizontal|vertical"
+    android:configure="com.mochyy.mochymusic.widget.WidgetStyleConfigureActivity"
+    />

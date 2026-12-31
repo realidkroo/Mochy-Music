@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.importer.account
 
 import android.content.Context
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.AccountNameKey
 import com.mochyy.mochymusic.extensions.isUserLoggedIn
 import com.mochyy.mochymusic.importer.ImportSource
@@ -65,7 +66,9 @@ class AccountImportSession(
         AccountService.YOUTUBE_MUSIC -> null
     }
 
-    private val _state = MutableStateFlow<AccountImportState>(AccountImportState.Loading("Getting ready…"))
+    private val _state = MutableStateFlow<AccountImportState>(
+        AccountImportState.Loading(context.getString(R.string.final_account_getting_ready)),
+    )
     val state: StateFlow<AccountImportState> = _state.asStateFlow()
 
     /** What the user picked, read and ready to import. */
@@ -110,10 +113,18 @@ class AccountImportSession(
         connectJob?.cancel()
         connectJob = scope.launch(Dispatchers.IO) {
             if (allowReuseModule) {
-                val existing = when (service) {
-                    AccountService.APPLE_MUSIC -> AppleMusicConnector.fromExistingModule()
-                    AccountService.SPOTIFY -> SpotifyConnector.fromExistingModule()
-                    else -> null
+                val existing = try {
+                    kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                        when (service) {
+                            AccountService.APPLE_MUSIC -> AppleMusicConnector.fromExistingModule()
+                            AccountService.SPOTIFY -> SpotifyConnector.fromExistingModule()
+                            else -> null
+                        }
+                    }
+                } catch (e: Exception) {
+                    ensureActive()
+                    Timber.w("Could not reuse %s session", service.label)
+                    null
                 }
                 if (existing != null) {
                     library = existing
@@ -129,7 +140,8 @@ class AccountImportSession(
                     retryJob = null
                     if (library != null) break
                     try {
-                        val connected = connector?.connect(credentials) ?: continue
+                        val connected = connector?.connect(credentials, context) ?: continue
+
                         library = connected
                         afterConnect()
                         break
@@ -138,8 +150,14 @@ class AccountImportSession(
                         ensureActive()
                         Timber.w(e, "${service.label} connect attempt was cut short")
                     } catch (e: AccountRetryLater) {
-                        // schedule retry without blocking connectSignal so new tokens or queries wake connect right away
                         val waitMs = e.seconds.coerceAtLeast(1) * 1000L
+                        if (service == AccountService.APPLE_MUSIC) {
+                            // Periodic player events must not defeat the server's retry delay.
+                            delay(waitMs)
+                            connectSignal.trySend(Unit)
+                            continue
+                        }
+                        // Other providers can wake earlier when new page data arrives.
                         retryJob = launch {
                             delay(waitMs)
                             connectSignal.trySend(Unit)
@@ -225,7 +243,7 @@ class AccountImportSession(
 
     private suspend fun loadPlaylists() {
         val lib = library ?: return
-        _state.value = AccountImportState.Loading("Reading your ${service.label} library…")
+        _state.value = AccountImportState.Loading(context.getString(R.string.final_account_reading_library, service.label))
         try {
             val playlists = lib.playlists()
             val choosing = AccountImportState.Choosing(lib.accountName, playlists, emptySet())
@@ -234,13 +252,22 @@ class AccountImportSession(
         } catch (e: CancellationException) {
             currentCoroutineContext().ensureActive()
             Timber.w(e, "${service.label} library read was cut short")
-            _state.value = AccountImportState.Failed("Couldn't read your ${service.label} library.", signedOut = false)
+            _state.value = AccountImportState.Failed(
+                context.getString(R.string.final_account_couldnt_read_library, service.label),
+                signedOut = false,
+            )
         } catch (e: AccountImportException) {
             if (e.signedOut) library = null
-            _state.value = AccountImportState.Failed(e.message ?: "Couldn't read your library.", e.signedOut)
+            _state.value = AccountImportState.Failed(
+                e.message ?: context.getString(R.string.final_account_couldnt_read_library_generic),
+                e.signedOut,
+            )
         } catch (e: Exception) {
             Timber.e(e, "${service.label} library read failed")
-            _state.value = AccountImportState.Failed("Couldn't read your ${service.label} library.", signedOut = false)
+            _state.value = AccountImportState.Failed(
+                context.getString(R.string.final_account_couldnt_read_library, service.label),
+                signedOut = false,
+            )
         }
     }
 
@@ -275,7 +302,11 @@ class AccountImportSession(
             var signedOut = false
 
             for ((index, playlist) in chosen.withIndex()) {
-                _state.value = AccountImportState.Reading("Reading \"${playlist.name}\"", index, chosen.size)
+                _state.value = AccountImportState.Reading(
+                    context.getString(R.string.final_account_reading_playlist, playlist.name),
+                    index,
+                    chosen.size,
+                )
                 try {
                     val tracks = lib.tracks(playlist)
                     when {
@@ -304,19 +335,28 @@ class AccountImportSession(
 
             if (signedOut) {
                 library = null
-                _state.value = AccountImportState.Failed("${service.label} signed you out while reading. Sign in again.", signedOut = true)
+                _state.value = AccountImportState.Failed(
+                    context.getString(R.string.final_account_signed_out_while_reading, service.label),
+                    signedOut = true,
+                )
                 return@launch
             }
             _state.value = lastChoosing ?: choosing
             if (liked.isEmpty() && librarySongs.isEmpty() && playlists.isEmpty()) {
-                _notice.value = "Couldn't read ${failed.joinToString(", ").ifEmpty { "those playlists" }}."
+                _notice.value = if (failed.isEmpty()) {
+                    context.getString(R.string.final_account_couldnt_read_those_playlists)
+                } else {
+                    context.getString(R.string.final_account_couldnt_read_named, failed.joinToString(", "))
+                }
                 return@launch
             }
             _ready.value = ParsedImport(
                 likedSongs = liked,
                 librarySongs = librarySongs,
                 playlists = playlists,
-                warnings = if (failed.isEmpty()) emptyList() else listOf("Couldn't read: ${failed.joinToString(", ")}. The rest imports fine."),
+                warnings = if (failed.isEmpty()) emptyList() else listOf(
+                    context.getString(R.string.final_account_couldnt_read_warning, failed.joinToString(", ")),
+                ),
                 provider = ImportSource.fromKey(service.route),
                 playlistCovers = covers,
                 playlistOrigins = origins,
@@ -334,7 +374,11 @@ class AccountImportSession(
             val missing = mutableListOf<ResyncTarget>()
             var listed: List<RemotePlaylist>? = null
             for ((index, target) in targets.withIndex()) {
-                _state.value = AccountImportState.Reading("Reading \"${target.name}\"", index, targets.size)
+                _state.value = AccountImportState.Reading(
+                    context.getString(R.string.final_account_reading_playlist, target.name),
+                    index,
+                    targets.size,
+                )
                 // straight to it when the import saved its id: no need to list the whole library
                 val byId = target.remoteId?.let { readById(lib, it, target.name) }
                 if (!byId.isNullOrEmpty()) {
@@ -360,13 +404,22 @@ class AccountImportSession(
         } catch (e: CancellationException) {
             currentCoroutineContext().ensureActive()
             Timber.w(e, "${service.label} re-sync read was cut short")
-            _state.value = AccountImportState.Failed("Couldn't read your playlists on ${service.label}.", signedOut = false)
+            _state.value = AccountImportState.Failed(
+                context.getString(R.string.final_account_couldnt_read_playlists_on, service.label),
+                signedOut = false,
+            )
         } catch (e: AccountImportException) {
             if (e.signedOut) library = null
-            _state.value = AccountImportState.Failed(e.message ?: "Couldn't read your playlists.", e.signedOut)
+            _state.value = AccountImportState.Failed(
+                e.message ?: context.getString(R.string.final_account_couldnt_read_playlists_generic),
+                e.signedOut,
+            )
         } catch (e: Exception) {
             Timber.e(e, "${service.label} re-sync read failed")
-            _state.value = AccountImportState.Failed("Couldn't read your playlists on ${service.label}.", signedOut = false)
+            _state.value = AccountImportState.Failed(
+                context.getString(R.string.final_account_couldnt_read_playlists_on, service.label),
+                signedOut = false,
+            )
         }
     }
 
@@ -388,17 +441,27 @@ class AccountImportSession(
         workJob?.cancel()
         workJob = scope.launch(Dispatchers.IO) {
             try {
-                _state.value = AccountImportState.Reading("Reading \"${picked.name}\"", 0, 1)
+                _state.value = AccountImportState.Reading(
+                    context.getString(R.string.final_account_reading_playlist, picked.name),
+                    0,
+                    1,
+                )
                 val read = ResyncRead(lib.tracks(picked), PlaylistOrigin(remoteId = picked.id))
                 _resyncReads.value = ResyncReads(mapOf(target.playlistId to read), missing = emptyList())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: AccountImportException) {
                 if (e.signedOut) library = null
-                _state.value = AccountImportState.Failed(e.message ?: "Couldn't read \"${picked.name}\".", e.signedOut)
+                _state.value = AccountImportState.Failed(
+                    e.message ?: context.getString(R.string.final_account_couldnt_read_playlist_named, picked.name),
+                    e.signedOut,
+                )
             } catch (e: Exception) {
                 Timber.e(e, "Reading ${picked.name} failed")
-                _state.value = AccountImportState.Failed("Couldn't read \"${picked.name}\" on ${service.label}.", signedOut = false)
+                _state.value = AccountImportState.Failed(
+                    context.getString(R.string.final_account_couldnt_read_playlist_on, picked.name, service.label),
+                    signedOut = false,
+                )
             }
         }
     }

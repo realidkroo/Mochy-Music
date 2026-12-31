@@ -54,7 +54,7 @@ private const val WarpMeshRows = 16
 private const val WarpMeshVerts = (WarpMeshCols + 1) * (WarpMeshRows + 1)
 
 // one warp shader for every backdrop copy: each draw sets its own numbers first, and a song change compiles nothing
-private val sharedWarpShader: Any? by lazy {
+internal val sharedWarpShader: Any? by lazy {
     if (android.os.Build.VERSION.SDK_INT >= 33) createAgslShader(DirectWarpShaderSource) else FallbackWarpToken
 }
 

@@ -1,4 +1,4 @@
-// the cables between rectangular node ports: straight conduits down the core spine, smooth colour-coded curves between compatible ports, no arrows
+// the cables between node ports: a straight conduit down the core spine, a curve in its slot's colour to every slot and source, and the sound's green line to the player
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
@@ -14,9 +14,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.mochyy.mochymusic.modules.graph.GraphRules
 import com.mochyy.mochymusic.modules.graph.GraphWire
+import com.mochyy.mochymusic.modules.graph.SignalNodes
 import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.graph.SplitNodes
-import kotlin.math.abs
 
 internal object GraphColors {
     val Canvas = Color(0xFF0C0C0E)
@@ -34,6 +34,9 @@ internal object GraphColors {
     val Delete = Color(0xFF3B1A1D)
     val DeleteHot = Color(0xFFE53935)
     val DeleteInk = Color(0xFFFF8A80)
+
+    // the same green audio lab lights an effect's dot with
+    val Signal = Color(0xFF8BE07A)
 
     fun of(slot: Slot): Color = when (slot) {
         Slot.Search -> Color(0xFFC9B458)
@@ -61,51 +64,24 @@ internal object GraphColors {
         Slot.AlbumInfo -> Color(0xFFAE80B2)
     }
 
-    /** a cable takes the colour of the slot it ends in, a split slot's source and quality cables included */
-    fun ofTarget(nodeId: String): Color = SplitNodes.slotOf(nodeId)?.let(::of) ?: Flow
+    /** a cable takes the colour of the slot it ends in, or comes from on its way into audio lab; the rest of the way is the sound's own */
+    fun of(wire: GraphWire): Color = wire.slot?.let { of(it) } ?: Signal
+
+    /** a node small on the minimap */
+    fun ofNode(nodeId: String): Color? = SplitNodes.slotOf(nodeId)?.let { of(it) } ?: Signal.takeIf { SignalNodes.contains(nodeId) }
 }
+
+internal val GraphWire.slot: Slot? get() = SplitNodes.slotOf(to) ?: SplitNodes.slotOf(from)
 
 // looks, audio fx and your picks run on this phone, everything else dims while offline
 internal val Slot.online: Boolean get() = this != Slot.Looks && this != Slot.Fx && this != Slot.Picks
-
-internal fun fillWirePath(out: Path, from: Offset, to: Offset, density: Float): Path {
-    val dx = maxOf(64f * density, abs(to.x - from.x) * 0.45f)
-    out.reset()
-    out.moveTo(from.x, from.y)
-    out.cubicTo(from.x + dx, from.y, to.x - dx, to.y, to.x, to.y)
-    return out
-}
-
-internal fun wirePath(from: Offset, to: Offset, density: Float): Path =
-    fillWirePath(Path(), from, to, density)
-
-// a point along the same curve, for hit testing and the cut badge
-internal fun wirePoint(from: Offset, to: Offset, t: Float, density: Float): Offset {
-    val dx = maxOf(64f * density, abs(to.x - from.x) * 0.45f)
-    val c1 = Offset(from.x + dx, from.y)
-    val c2 = Offset(to.x - dx, to.y)
-    val u = 1f - t
-    return from * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + to * (t * t * t)
-}
-
-/** the cable a world point lands on, within a finger's reach; the core spine conduits can't be picked */
-internal fun GraphEditorState.wireAt(world: Offset, wires: List<GraphWire>, density: Float): GraphWire? {
-    val reach = 18f * density / zoom
-    return wires.filterNot(GraphRules::isLocked).minByOrNull { wire ->
-        val from = outSocket(wire.from, wire.socket) ?: return@minByOrNull Float.MAX_VALUE
-        val to = inSocket(wire.to) ?: return@minByOrNull Float.MAX_VALUE
-        (0..24).minOf { i -> (wirePoint(from, to, i / 24f, density) - world).getDistance() }
-    }?.takeIf { wire ->
-        val from = outSocket(wire.from, wire.socket) ?: return@takeIf false
-        val to = inSocket(wire.to) ?: return@takeIf false
-        (0..24).any { i -> (wirePoint(from, to, i / 24f, density) - world).getDistance() < reach }
-    }
-}
 
 internal fun Modifier.graphWires(
     state: GraphEditorState,
     wires: () -> List<GraphWire>,
     live: () -> Set<Slot>,
+    /** sources that are unplugged, whose way on to audio lab stays there but rests */
+    resting: () -> Set<String>,
     offline: () -> Boolean,
 ): Modifier = drawWithCache {
     val d = density
@@ -113,6 +89,7 @@ internal fun Modifier.graphWires(
     val strokeSelected = Stroke(width = 3.4f * d, cap = StrokeCap.Round)
     val strokeFocused = Stroke(width = 2.5f * d, cap = StrokeCap.Round)
     val strokeIdle = Stroke(width = 1.8f * d, cap = StrokeCap.Round)
+    val strokeSignal = Stroke(width = 2.6f * d, cap = StrokeCap.Round)
     val strokeDragSnapped = Stroke(width = 2.4f * d, cap = StrokeCap.Round)
     val strokeDragDashed = Stroke(
         width = 2.4f * d,
@@ -125,6 +102,7 @@ internal fun Modifier.graphWires(
     onDrawBehind {
         val dim = offline()
         val liveSlots = live()
+        val rests = resting()
         val activeSlot = state.activeFocusSlot()
         val dragging = state.wireDrag
         for (wire in wires()) {
@@ -134,7 +112,7 @@ internal fun Modifier.graphWires(
                 drawLine(GraphColors.Flow, from, to, 3.5f * d, StrokeCap.Round)
                 continue
             }
-            val slot = SplitNodes.slotOf(wire.to)
+            val slot = wire.slot
             val selected = wire == state.selectedWire
             val focused = slot != null && slot == activeSlot
             val alpha = when {
@@ -142,27 +120,31 @@ internal fun Modifier.graphWires(
                 dragging != null -> 0.16f
                 dim && slot?.online == true -> 0.18f
                 slot != null && slot !in liveSlots -> 0.22f
+                wire.from in rests -> 0.22f
+                slot == null -> 0.8f
                 focused -> 0.96f
                 activeSlot != null -> 0.28f
                 else -> 0.55f
             }
-            val color = GraphColors.ofTarget(wire.to).copy(alpha = alpha)
+            val color = GraphColors.of(wire).copy(alpha = alpha)
             val stroke = when {
                 selected -> strokeSelected
                 focused -> strokeFocused
+                wire.socket == SignalNodes.Signal -> strokeSignal
                 else -> strokeIdle
             }
-            drawPath(fillWirePath(scratch, from, to, d), color, style = stroke)
+            drawPath(fillCable(scratch, wire, from, to, d), color, style = stroke)
         }
         dragging?.let { drag ->
             val snapPos = drag.snap?.let { target ->
                 if (drag.fromInput) state.outSocket(target, drag.socket) else state.inSocket(target)
             }
-            val a = if (drag.fromInput) (snapPos ?: drag.finger) else drag.start
-            val b = if (drag.fromInput) drag.start else (snapPos ?: drag.finger)
-            val color = drag.slot?.let(GraphColors::of) ?: GraphColors.Flow
+            val loose = snapPos ?: state.wireFinger
+            val a = if (drag.fromInput) loose else drag.start
+            val b = if (drag.fromInput) drag.start else loose
+            val color = drag.slot?.let(GraphColors::of) ?: GraphColors.Signal
             drawPath(
-                fillWirePath(scratch, a, b, d),
+                if (drag.socket == SignalNodes.Signal) fillChainPath(scratch, a, b, d) else fillWirePath(scratch, a, b, d),
                 color,
                 style = if (snapPos == null) strokeDragDashed else strokeDragSnapped,
             )

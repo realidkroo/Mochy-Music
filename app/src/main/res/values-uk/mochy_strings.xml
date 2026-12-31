@@ -109,7 +109,7 @@
     <string name="enable_wavy_slider">Увімкнути хвилястий повзунок</string>
     <string name="wavy">Хвилястий</string>
     <string name="enable_swipe_thumbnail">Перемикання пісень проведенням по обкладинці</string>
-    <string name="swipe_song_to_add">Проведіть пісню вліво, щоб додати її до черги, або вправо — щоб відтворити наступною</string>
+    <string name="swipe_song_to_add">Проведіть пісню вліво, щоб додати її до черги, або вправо - щоб відтворити наступною</string>
     <string name="swipe_song_to_remove">Проведіть пальцем по пісні, щоб вилучити її зі списку відтворення</string>
     <string name="lyrics_click_change">Змінити текст пісні при натисканні</string>
     <string name="lyrics_auto_scroll">Автопрокрутка тексту пісні</string>
@@ -320,7 +320,7 @@
     <string name="wrapped_top_artist_title">Ваш найкращий артист року –</string>
     <string name="wrapped_top_artist_image_content_description">Найкраще зображення виконавця</string>
     <string name="wrapped_top_artist_listening_time">Ви слухали їх протягом %d хвилин</string>
-    <string name="wrapped_top_song_title">Ваша найпопулярніша пісня —</string>
+    <string name="wrapped_top_song_title">Ваша найпопулярніша пісня -</string>
     <string name="wrapped_top_song_listening_time">Ви слухали %d хвилин</string>
     <string name="wrapped_total_artists_title">Ти слухав/слухала</string>
     <string name="wrapped_total_artists_subtitle">унікальні митці</string>

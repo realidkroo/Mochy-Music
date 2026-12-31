@@ -27,7 +27,7 @@
     <!-- Cipher Settings -->
     <string name="cipher_settings_title">Cipher</string>
     <string name="cipher_status_not_loaded">Not loaded</string>
-    <string name="cipher_status_stale">Stale — refreshes on next playback</string>
+    <string name="cipher_status_stale">Stale - refreshes on next playback</string>
     <string name="cipher_status_ready">Ready</string>
     <string name="cipher_card_description">YouTube signs its stream URLs with a player script that changes periodically. mochy caches that script and re-downloads it automatically.</string>
     <string name="cipher_player_id">Player ID</string>
@@ -40,13 +40,13 @@
     <string name="cipher_refreshing">Refreshing…</string>
     <string name="cipher_refresh_now">Refresh now</string>
     <string name="cipher_downloading_script">Downloading the latest player script</string>
-    <string name="cipher_rate_limited">Rate limited — try again in %1$s</string>
+    <string name="cipher_rate_limited">Rate limited - try again in %1$s</string>
     <plurals name="cipher_manual_refreshes_left">
         <item quantity="one">%1$d manual refresh left</item>
         <item quantity="other">%1$d manual refreshes left</item>
     </plurals>
     <string name="cipher_updated_to_player">Updated to player %1$s</string>
-    <string name="cipher_refresh_failed">Refresh failed — check your connection and try again</string>
+    <string name="cipher_refresh_failed">Refresh failed - check your connection and try again</string>
     <string name="cipher_clear_cached_title">Clear cached script</string>
     <string name="cipher_cache_cleared_msg">Cached player script cleared</string>
     <string name="cipher_duration_hms">%1$dh %2$02dm %3$02ds</string>

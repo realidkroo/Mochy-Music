@@ -27,6 +27,7 @@ data class PassFacts(
     val androidVolume: Float? = null,
     /** direct usb's own volume on the dac, or the one mochy sets on bit-perfect output */
     val dacVolumeDb: Double? = null,
+    val softwareVolume: Boolean = false,
 )
 
 /** each part of the road the check looks at */
@@ -128,7 +129,7 @@ internal class SignalRead(val input: StatsInput, val pass: PassFacts) {
     val androidScales = playing?.via?.usesAAudio == true && (pass.androidVolume ?: 1f) < FullVolume
 
     // bit-perfect output below its own full volume has its samples scaled by mochy
-    val mochyScales = playing?.via == AudioPassMode.BIT_PERFECT && (pass.dacVolumeDb ?: 0.0) < 0.0
+    val mochyScales = (playing?.via == AudioPassMode.BIT_PERFECT || pass.softwareVolume) && (pass.dacVolumeDb ?: 0.0) < 0.0
 
     val effectsOn = effects.equalizerBands != null || effects.spatial || effects.mono || effects.reverb || effects.loudness ||
         effects.volumeCurve || effects.transitions != null || effects.skipSilence || effects.haptics
@@ -181,7 +182,7 @@ internal class SignalRead(val input: StatsInput, val pass: PassFacts) {
                 } else {
                     SignalFound(SignalFinding.VOLUME_DAC)
                 }
-                AudioPassMode.DIRECT_USB -> pass.dacVolumeDb?.let { SignalFound(SignalFinding.VOLUME_DAC_LEVEL, listOf(it)) }
+                AudioPassMode.DIRECT_USB -> if (pass.softwareVolume) SignalFound(SignalFinding.VOLUME_MOCHY, listOf(percent(AudioPass.levelOf(AudioPass.SoftVolume.copy(currentDb = pass.dacVolumeDb ?: 0.0))))) else pass.dacVolumeDb?.let { SignalFound(SignalFinding.VOLUME_DAC_LEVEL, listOf(it)) }
                     ?: SignalFound(SignalFinding.VOLUME_FIXED)
                 AudioPassMode.EXCLUSIVE_USB, AudioPassMode.EXCLUSIVE_DAC ->
                     if (androidScales) SignalFound(SignalFinding.VOLUME_ANDROID_SCALES, listOf(percent(pass.androidVolume ?: 1f)))

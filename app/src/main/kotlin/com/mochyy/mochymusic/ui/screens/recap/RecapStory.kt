@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -80,6 +81,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
+import androidx.navigationevent.findViewTreeNavigationEventDispatcherOwner
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
@@ -230,8 +233,19 @@ internal fun RecapStoryHost(
             onDispose { if (wasPlaying) player.play() }
         }
 
-        RecapStory(data, anchors, payload, caption, exitRequests, onCovered, onReturned, onClosed)
+        DialogBack {
+            RecapStory(data, anchors, payload, caption, exitRequests, onCovered, onReturned, onClosed)
+        }
     }
+}
+
+// the page hands its own back dispatcher down into the dialog, where no back press ever reaches it, so what's inside listens to the dialog's
+@Composable
+private fun DialogBack(content: @Composable () -> Unit) {
+    val view = LocalView.current
+    val dialog = remember(view) { view.findViewTreeNavigationEventDispatcherOwner() }
+    if (dialog == null) content()
+    else CompositionLocalProvider(LocalNavigationEventDispatcherOwner provides dialog, content = content)
 }
 
 // the song a moment of the story plays, and whether it may play right now

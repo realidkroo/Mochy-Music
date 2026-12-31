@@ -382,7 +382,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                 _state.update {
                     it.copy(
                         loadingTab = false,
-                        tabError = e.message ?: "Couldn't load from ${mod.info.name}.",
+                        tabError = e.message ?: context.getString(R.string.msg_couldnt_load_from, mod.info.name),
                         accountState = mod.accountState(),
                     )
                 }
@@ -402,7 +402,7 @@ class ServiceIntegrationViewModel @Inject constructor(
             try {
                 val matcher = if (CatalogBackend.isAvailable.value) TrackMatcher(ImportMatches.get(context), source) else null
                 val songItem = try {
-                    ServiceHomeProvider.toPlayableSongItem(track, serviceId, matcher)
+                    ServiceHomeProvider.toPlayableSongItem(track, serviceId, matcher, context.getString(R.string.unknown))
                 } finally {
                     matcher?.flush()
                 }
@@ -437,7 +437,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                 val items = try {
                     coroutineScope {
                         tracks.take(15).map { t ->
-                            async { gate.withPermit { ServiceHomeProvider.toPlayableSongItem(t, serviceId, matcher) } }
+                            async { gate.withPermit { ServiceHomeProvider.toPlayableSongItem(t, serviceId, matcher, context.getString(R.string.unknown)) } }
                         }.awaitAll().distinctBy { it.id }
                     }
                 } finally {
@@ -447,12 +447,15 @@ class ServiceIntegrationViewModel @Inject constructor(
                     withContext(Dispatchers.Main) {
                         playerConnection.playQueue(
                             ListQueue(
-                                title = "${seed.title} Radio",
+                                title = context.getString(R.string.radio_queue_title, seed.title),
                                 items = items.map { it.toMediaItem() },
                             ),
                         )
                     }
-                    TopToaster.show(text = "Started ${mod.info.name} Radio (${items.size} songs)", thumbnail = seed.artworkUrl)
+                    TopToaster.show(
+                        text = context.resources.getQuantityString(R.plurals.msg_radio_started_songs, items.size, mod.info.name, items.size),
+                        thumbnail = seed.artworkUrl,
+                    )
                 }
             } finally {
                 _state.update { if (it.busyTrackKey == key) it.copy(busyTrackKey = null) else it }
@@ -470,8 +473,8 @@ class ServiceIntegrationViewModel @Inject constructor(
                 preview = CollectionPreview(
                     title = playlist.name,
                     subtitle = listOfNotNull(
-                        playlist.ownerName?.let { o -> "by $o" },
-                        playlist.trackCount?.let { c -> "$c songs" },
+                        playlist.ownerName?.let { o -> context.getString(R.string.module_browser_by, o) },
+                        playlist.trackCount?.let { c -> context.resources.getQuantityString(R.plurals.lib_song_count, c, c) },
                     ).joinToString(" · ").ifBlank { playlist.description },
                     artworkUrl = playlist.artworkUrl,
                     shareUrl = playlist.shareUrl,
@@ -493,7 +496,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                 Timber.w(e, "Failed reading playlist %s", playlist.id)
                 _state.update { s ->
                     val current = s.preview ?: return@update s
-                    s.copy(preview = current.copy(loading = false, error = e.message ?: "Couldn't read tracks."))
+                    s.copy(preview = current.copy(loading = false, error = e.message ?: context.getString(R.string.msg_couldnt_read_tracks)))
                 }
             }
         }
@@ -509,7 +512,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                     subtitle = listOfNotNull(
                         album.artist.takeIf { a -> a.isNotBlank() },
                         album.releaseYear,
-                        album.trackCount?.let { c -> "$c songs" },
+                        album.trackCount?.let { c -> context.resources.getQuantityString(R.plurals.lib_song_count, c, c) },
                     ).joinToString(" · ").ifBlank { null },
                     artworkUrl = album.artworkUrl,
                     shareUrl = album.shareUrl,
@@ -531,7 +534,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                 Timber.w(e, "Failed reading album %s", album.id)
                 _state.update { s ->
                     val current = s.preview ?: return@update s
-                    s.copy(preview = current.copy(loading = false, error = e.message ?: "Couldn't read tracks."))
+                    s.copy(preview = current.copy(loading = false, error = e.message ?: context.getString(R.string.msg_couldnt_read_tracks)))
                 }
             }
         }
@@ -595,7 +598,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Timber.w(e, "Playlist import preparation failed")
-                TopToaster.show(text = e.message ?: "Couldn't read playlist.", iconRes = R.drawable.error)
+                TopToaster.show(text = e.message ?: context.getString(R.string.msg_couldnt_read_playlist), iconRes = R.drawable.error)
             } finally {
                 _state.update { it.copy(preparingImport = false) }
             }
@@ -620,7 +623,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                     TopToaster.show(text = context.getString(R.string.svc_integration_no_tracks), iconRes = R.drawable.error)
                     return@launch
                 }
-                val title = if (album.artist.isNotBlank()) "${album.name} — ${album.artist}" else album.name
+                val title = if (album.artist.isNotBlank()) "${album.name} - ${album.artist}" else album.name
                 val parsed = ParsedImport(
                     likedSongs = emptyList(),
                     playlists = mapOf(title to tracks),
@@ -639,7 +642,7 @@ class ServiceIntegrationViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Timber.w(e, "Album import preparation failed")
-                TopToaster.show(text = e.message ?: "Couldn't read album.", iconRes = R.drawable.error)
+                TopToaster.show(text = e.message ?: context.getString(R.string.msg_couldnt_read_album), iconRes = R.drawable.error)
             } finally {
                 _state.update { it.copy(preparingImport = false) }
             }
@@ -650,7 +653,7 @@ class ServiceIntegrationViewModel @Inject constructor(
         val tracksFromArchive = _state.value.archivedHistory.take(100).map { it.track }
         val rawTracks = tracksFromArchive.ifEmpty { _state.value.history.map { it.track } }
         if (rawTracks.isEmpty()) return
-        val name = "${_state.value.serviceName} All-Time History"
+        val name = context.getString(R.string.msg_all_time_history_playlist, _state.value.serviceName)
         val tracks = rawTracks.map { it.toImportedTrack() }
         val cover = rawTracks.firstNotNullOfOrNull { it.artworkUrl }
         val parsed = ParsedImport(
@@ -680,10 +683,10 @@ class ServiceIntegrationViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LinkImportException) {
-                _state.update { it.copy(linkResolving = false, linkError = e.message ?: "Couldn't read that link.") }
+                _state.update { it.copy(linkResolving = false, linkError = e.message ?: context.getString(R.string.msg_couldnt_read_link)) }
             } catch (e: Exception) {
                 Timber.w(e, "Integration link import failed")
-                _state.update { it.copy(linkResolving = false, linkError = "Couldn't read that link.") }
+                _state.update { it.copy(linkResolving = false, linkError = context.getString(R.string.msg_couldnt_read_link)) }
             }
         }
     }

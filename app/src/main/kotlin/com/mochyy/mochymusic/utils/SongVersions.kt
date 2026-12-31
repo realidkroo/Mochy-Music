@@ -111,9 +111,9 @@ object SongVersions {
         return video.copy(thumbnail = cover, musicVideoType = MUSIC_VIDEO_TYPE_ATV)
     }
 
-    // "Artist - Title" is how most video titles read
+    // "Artist - Title" is how most video titles read, the dashes stay escapes because a plain hyphen there made a backwards range that crashed on launch
     private fun stripArtistPrefix(title: String, artist: String): String =
-        title.replace(Regex("^\\s*${Regex.escape(artist)}\\s*[-–—|:]\\s*", RegexOption.IGNORE_CASE), "")
+        title.replace(Regex("^\\s*${Regex.escape(artist)}\\s*[-\u2013\u2014|:]\\s*", RegexOption.IGNORE_CASE), "")
 
     private fun sameTitle(a: String, b: String) =
         a.equals(b, ignoreCase = true) ||

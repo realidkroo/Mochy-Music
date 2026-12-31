@@ -5,3 +5,8 @@ internal fun isResolvedUrlCacheKey(key: String): Boolean =
     key.startsWith("https://", ignoreCase = true) ||
         key.startsWith("http://", ignoreCase = true) ||
         key.startsWith("data:", ignoreCase = true)
+
+// An open-ended request needs a known end. Treating the first cached chunk as
+// the whole file leaves the next cache miss with a bare song id instead of a URL.
+internal inline fun requiredCachedBytes(position: Long, requested: Long, total: () -> Long?): Long? =
+    if (requested >= 0L) requested else total()?.takeIf { it > position }?.minus(position)

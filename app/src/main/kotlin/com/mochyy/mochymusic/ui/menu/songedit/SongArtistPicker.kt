@@ -55,6 +55,7 @@ import com.mochyy.mochymusic.ui.component.bleedHorizontally
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.utils.resize
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -66,6 +67,7 @@ private const val SearchSettleMs = 350L
 @Composable
 internal fun SongArtistPicker(state: SongEditState, sidePadding: Dp) {
     val context = LocalContext.current
+    val database = com.mochyy.mochymusic.LocalDatabase.current
     var query by remember { mutableStateOf("") }
     val results = remember { mutableStateListOf<EditedArtist>() }
 
@@ -76,10 +78,19 @@ internal fun SongArtistPicker(state: SongEditState, sidePadding: Dp) {
             return@LaunchedEffect
         }
         delay(SearchSettleMs)
+        val library = withContext(Dispatchers.IO) {
+            database.searchArtists(text, 16).first().map {
+                EditedArtist(it.id, it.artist.name, it.artist.thumbnailUrl)
+            }
+        }
+        results.clear()
+        results.addAll(library)
+        if (com.mochyy.mochymusic.utils.OfflineMode.isOn) return@LaunchedEffect
         val found = withContext(Dispatchers.IO) {
-            CatalogBackend.search(text, com.mochyy.mochymusic.module.catalog.SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty()
+            val online = CatalogBackend.search(text, com.mochyy.mochymusic.module.catalog.SearchFilter.FILTER_ARTIST).getOrNull()?.items.orEmpty()
                 .filterIsInstance<ArtistItem>()
                 .map { EditedArtist(it.id, it.title, it.thumbnail?.resize(240, 240)) }
+            (library + online).distinctBy { it.id }
         }
         results.clear()
         results.addAll(found)

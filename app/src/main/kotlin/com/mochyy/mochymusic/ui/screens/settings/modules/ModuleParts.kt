@@ -38,12 +38,14 @@ import coil3.compose.SubcomposeAsyncImage
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.module.AccountState
 import com.mochyy.mochymusic.module.ModuleFeature
+import com.mochyy.mochymusic.module.NO_ACCOUNT_LABEL
 import com.mochyy.mochymusic.module.ServiceIds
 import com.mochyy.mochymusic.module.monochrome.MonochromeModule
 import com.mochyy.mochymusic.modules.ModuleEntry
 import com.mochyy.mochymusic.modules.ModuleOrigin
 import com.mochyy.mochymusic.modules.browser.ModuleFeed
 import com.mochyy.mochymusic.modules.security.ModuleUrlGuard
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
@@ -150,6 +152,7 @@ internal fun featureIcon(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Cover -> R.drawable.image
     ModuleFeature.Canvas -> R.drawable.slow_motion_video
     ModuleFeature.Integration -> R.drawable.integration
+    ModuleFeature.Crossmix -> R.drawable.ic_mix_it
 }
 
 internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
@@ -162,6 +165,31 @@ internal fun featureLabel(feature: ModuleFeature): Int = when (feature) {
     ModuleFeature.Cover -> R.string.module_adds_cover
     ModuleFeature.Canvas -> R.string.module_adds_canvas
     ModuleFeature.Integration -> R.string.module_adds_integration
+    ModuleFeature.Crossmix -> R.string.module_adds_crossmix
+}
+
+// built once, this runs for every module row on each recomposition
+private val ServersReachable = Regex("""^(\d+) of (\d+) servers reachable$""")
+
+/** module labels come from module code as English text; translate the account part at the app display layer */
+@Composable
+private fun localizedAccountLabel(label: String): String {
+    val noAccount = stringResource(R.string.final_no_account_needed)
+    val serverReachable = stringResource(R.string.final_server_reachable)
+    val serverCountFormat = stringResource(R.string.final_servers_reachable_count)
+    if (label == NO_ACCOUNT_LABEL) return noAccount
+    val prefix = "$NO_ACCOUNT_LABEL · "
+    if (!label.startsWith(prefix)) return label
+    val tail = label.removePrefix(prefix)
+    if (tail == "server reachable") return "$noAccount · $serverReachable"
+    val count = ServersReachable.matchEntire(tail)
+    if (count != null) {
+        val reachable = count.groupValues[1].toIntOrNull()
+        val total = count.groupValues[2].toIntOrNull()
+        if (reachable == null || total == null) return label
+        return "$noAccount · ${String.format(serverCountFormat, reachable, total)}"
+    }
+    return "$noAccount · $tail"
 }
 
 /** on or off, and the account it's on, in one short line */
@@ -170,7 +198,10 @@ internal fun moduleStatus(entry: ModuleEntry): String = when (val account = entr
     AccountState.SignedOut -> stringResource(R.string.module_status_signed_out)
     // a module with no account can't be signed in again, its reason is only that the server didn't answer
     is AccountState.Expired -> if (entry.module.signIn == null) account.reason else stringResource(R.string.module_status_expired, account.reason)
-    is AccountState.SignedIn -> stringResource(if (entry.enabled) R.string.module_status_on else R.string.module_status_off, account.label)
+    is AccountState.SignedIn -> stringResource(
+        if (entry.enabled) R.string.module_status_on else R.string.module_status_off,
+        if (entry.module.signIn == null) localizedAccountLabel(account.label) else account.label,
+    )
 }
 
 /** the dot beside a module's name: green while it's working for you */
@@ -205,7 +236,8 @@ internal val ModuleEntry.isLookOnly: Boolean
         !adds(ModuleFeature.Catalog) &&
         !adds(ModuleFeature.Cover) &&
         !adds(ModuleFeature.Canvas) &&
-        !adds(ModuleFeature.Integration)
+        !adds(ModuleFeature.Integration) &&
+        !adds(ModuleFeature.Crossmix)
 
 /** a module that only brings effects for the mixer */
 internal val ModuleEntry.isEffectsOnly: Boolean
@@ -232,8 +264,8 @@ internal fun ModuleSectionTitle(title: String, subtitle: String? = null, showDon
             )
             AnimatedVisibility(
                 showDone,
-                enter = fadeIn() + scaleIn(initialScale = 0.85f),
-                exit = fadeOut() + scaleOut(targetScale = 0.85f),
+                enter = fadeIn(tween()) + scaleIn(initialScale = 0.85f),
+                exit = fadeOut(tween()) + scaleOut(targetScale = 0.85f),
             ) {
                 DonePill(onDone)
             }

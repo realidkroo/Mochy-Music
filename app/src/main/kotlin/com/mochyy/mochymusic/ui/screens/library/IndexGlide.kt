@@ -4,11 +4,9 @@ package com.mochyy.mochymusic.ui.screens.library
 
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -16,6 +14,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.utils.stableStatusBars
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -27,14 +29,14 @@ private val GlideLead = 220.dp
 
 // no bounce: a list that swings past the letter and back reads as a mistake
 private const val GlideStiffness = Spring.StiffnessMediumLow
-private val GlideSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = GlideStiffness)
+private val GlideSpring by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = GlideStiffness) }
 
 // the spring's own pace: carrying in more speed than this times the distance left would swing it past the letter
 private val GlideRate = sqrt(GlideStiffness)
 
 // where a picked letter rests on the playlist-style pages: just under the collapsed back pill
 @Composable
-fun indexLandingUnderBar(): Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+fun indexLandingUnderBar(): Dp = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding() + 64.dp
 
 // slides a list to the row a rail letter starts at instead of jumping there
 class IndexGlide internal constructor(

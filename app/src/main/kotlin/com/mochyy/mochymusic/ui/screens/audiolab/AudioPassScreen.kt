@@ -506,7 +506,7 @@ internal fun rememberMochyTurnsDown(status: AudioPass.Status?): Boolean {
     val playing = status as? AudioPass.Status.Playing
     val pass = LocalPlayerConnection.current?.service?.audioPass
     val volume by remember(pass) { pass?.dacVolume ?: MutableStateFlow(null) }.collectAsState()
-    return playing?.via == AudioPassMode.BIT_PERFECT && (volume?.currentDb ?: 0.0) < 0.0
+    return (playing?.via == AudioPassMode.BIT_PERFECT || volume?.software == true) && (volume?.currentDb ?: 0.0) < 0.0
 }
 
 // ---- direct usb --------------------------------------------------------------------------
@@ -595,7 +595,7 @@ private fun UsbDriverPicker() {
     }
 }
 
-private val AudioPassMode.title: Int
+internal val AudioPassMode.title: Int
     @StringRes get() = when (this) {
         AudioPassMode.NATIVE -> R.string.audiopass_mode_native
         AudioPassMode.SONG_RATE -> R.string.audiopass_mode_song_rate

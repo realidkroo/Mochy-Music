@@ -7,7 +7,7 @@
     <string name="widget_np_pill_description">Компактная полоса «Сейчас играет» с кнопками лайка, воспроизведения и повтора</string>
     <string name="widget_np_preview_title">Название трека</string>
     <string name="widget_np_preview_artist">Исполнитель</string>
-    <string name="widget_np_preview_title_artist">Название трека — Исполнитель</string>
+    <string name="widget_np_preview_title_artist">Название трека - Исполнитель</string>
     <string name="widget_np_previous">Предыдущий</string>
     <string name="widget_np_next">Следующий</string>
     <string name="widget_np_repeat">Повтор</string>

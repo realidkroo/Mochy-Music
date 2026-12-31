@@ -2,10 +2,10 @@
 <resources>
     <!-- común -->
     <string name="onb_next">Siguiente</string>
-    <string name="onb_next_lower">siguiente</string>
+    <string name="onb_next_lower">Siguiente</string>
     <string name="onb_done">Listo</string>
     <string name="onb_close">Cerrar</string>
-    <string name="onb_go_back">volver atrás</string>
+    <string name="onb_go_back">Mejor no, volver atrás</string>
     <string name="onb_yes">¡Sí!</string>
     <string name="onb_skip">Omitir</string>
     <string name="onb_stop">Detener</string>
@@ -22,13 +22,13 @@
     <!-- importación -->
     <string name="onb_import_title">Importando música</string>
     <string name="onb_import_ask_subtitle">¿Quieres importar música desde plataformas como Spotify, Apple Music, Tidal o SoundCloud, o sincronizar tus datos con YouTube Music?</string>
-    <string name="onb_import_mode_subtitle">¿qué prefieres hacer?</string>
+    <string name="onb_import_mode_subtitle">¿Qué prefieres hacer?</string>
     <string name="onb_import_previous_title">Importar datos anteriores</string>
-    <string name="onb_import_previous_desc">el archivo .zip exportado de tu app anterior, con biblioteca, historial y ajustes</string>
+    <string name="onb_import_previous_desc">El archivo .zip exportado de tu app anterior, con biblioteca, historial, descargas y ajustes</string>
     <string name="onb_import">Importar</string>
-    <string name="onb_import_desc">importar música, listas y álbumes desde proveedores como Apple Music, Spotify, Tidal y YouTube Music</string>
+    <string name="onb_import_desc">Importa música, listas y álbumes desde proveedores como Apple Music, Spotify, Tidal y YouTube Music</string>
     <string name="onb_import_backup_title">Importar desde copia de seguridad</string>
-    <string name="onb_import_backup_desc">si tienes una copia de seguridad previa de Mochy</string>
+    <string name="onb_import_backup_desc">Si tienes una copia de seguridad previa de Mochy</string>
 
     <!-- restauración -->
     <string name="onb_all_set">¡Todo listo!</string>
@@ -73,7 +73,7 @@
     <string name="onb_link_reading_body">Leyendo la lista de reproducción…</string>
     <string name="onb_link_unknown">El enlace no proviene de un servicio compatible actualmente.</string>
     <string name="onb_link_source_songs">%1$s · %2$s</string>
-    <string name="onb_link_by">por %1$s</string>
+    <string name="onb_link_by">Por %1$s</string>
     <plurals name="onb_link_import_songs">
         <item quantity="one">Importar %d canción</item>
         <item quantity="many">Importar %d canciones</item>
@@ -114,8 +114,8 @@
     <!-- perfil -->
     <string name="onb_profile_title">¡Creemos tu perfil!</string>
     <string name="onb_never_store">¡Mochy nunca almacenará tus datos en línea!</string>
-    <string name="onb_username_prompt">¿cuál es tu nombre de usuario?</string>
-    <string name="onb_username_hint">usuario</string>
+    <string name="onb_username_prompt">¿Cuál es tu nombre de usuario?</string>
+    <string name="onb_username_hint">Usuario</string>
     <string name="onb_set_photo">¡Elige una foto de perfil aquí!</string>
     <string name="onb_profile_picture">Foto de perfil</string>
     <string name="onb_add_profile_picture">Añadir foto de perfil</string>
@@ -125,7 +125,7 @@
 
     <!-- inicio / listo -->
     <string name="onb_hello">¡Hola!</string>
-    <string name="onb_welcome_to_mochy">¡te damos la bienvenida a mochy!</string>
+    <string name="onb_welcome_to_mochy">¡Te damos la bienvenida a Mochy!</string>
     <string name="onb_all_good">Todo listo para comenzar</string>
 
     <!-- aviso de desenfoque -->
@@ -133,8 +133,8 @@
     <string name="onb_blur_warning_body">Tu teléfono podría tener bajo rendimiento con los efectos de cristal desenfocado. ¿Deseas desactivar el desenfoque? Puedes cambiarlo en Ajustes.</string>
     <string name="onb_disable_blur">Desactivar Desenfoque</string>
     <string name="onb_measured">Medido: %1$s</string>
-    <string name="onb_continue">continuar</string>
-    <string name="onb_no_continue">no, continuar</string>
+    <string name="onb_continue">Continuar</string>
+    <string name="onb_no_continue">No, continuar</string>
     <string name="onb_blur_needs_android_12">El desenfoque requiere Android 12</string>
     <string name="onb_blur_slow_frames">%1$d%% fotogramas lentos a %2$d Hz</string>
     <string name="onb_blur_low_memory">%1$s · dispositivo de memoria limitada</string>
@@ -146,4 +146,72 @@
     <string name="onb_auto_crossfade_desc">Aplica mezcla analizando tono, tempo y momento ideal</string>
     <string name="onb_ai_filter_title">Filtro de artistas IA</string>
     <string name="onb_ai_filter_desc">Desactivar esto podría mostrarte sugerencias generadas por IA de baja calidad</string>
+    <string name="onb_terms_updated">Actualizado %1$s</string>
+    <string name="onb_terms_read_first">Lee hasta el final primero</string>
+    <string name="onb_terms_agree">Leí todo esto y estoy de acuerdo</string>
+    <string name="onb_continue_button">Continuar</string>
+    <string name="onb_before_title">Antes de eso…</string>
+    <string name="onb_new_title">Soy nuevo en Mochy</string>
+    <string name="onb_new_desc">Te guiaremos en la configuración y te mostraremos las funciones que vale la pena conocer.</string>
+    <string name="onb_old_title">Ya he usado Mochy</string>
+    <string name="onb_old_desc">Inicia sesión en la nube de tu copia de seguridad o recupera tus datos desde un archivo de este teléfono.</string>
+    <string name="onb_welcome_back_title">Te damos la bienvenida de nuevo</string>
+    <string name="onb_welcome_back_subtitle">Vuelve a entrar mediante</string>
+    <string name="onb_log_in_to">Inicia sesión en</string>
+    <string name="onb_import_local_title">Importar desde el dispositivo</string>
+    <string name="onb_import_local_desc">Una exportación o copia de seguridad de Mochy (.zip), o una playlist .csv</string>
+    <string name="onb_cloud_in_browser">Termina de iniciar sesión en %1$s en tu navegador y vuelve aquí.</string>
+    <string name="onb_cloud_unavailable">Esta versión no puede iniciar sesión en %1$s.</string>
+    <string name="onb_not_a_backup">Ese archivo no es una copia de seguridad de Mochy ni una playlist .csv.</string>
+    <string name="onb_import_music_subtitle">Desde otras plataformas</string>
+    <string name="onb_import_csv_title">Importar desde .csv</string>
+    <string name="onb_import_csv_desc">Un archivo de playlist de TuneMyMusic, Exportify o Mochy</string>
+    <string name="onb_pack_title">Elijamos un modulepack esencial</string>
+    <string name="onb_pack_body">Digamos que quieres reproducir en línea. Un modulepack puede traer su propio servicio de streaming, su búsqueda y varias funciones más. A continuación solo te mostraremos los modulepacks esenciales para reproducir en línea. Puedes omitir este paso e instalar uno cuando quieras desde la tienda de módulos. Mientras no haya un modulepack esencial instalado, Mochy sigue funcionando por completo como reproductor local sin conexión.</string>
+    <string name="onb_pack_note">Los modulepacks son de terceros, así que las solicitudes de eliminación se dirigen a sus propietarios. Mochy solo les da un lugar donde ejecutarse.</string>
+    <string name="onb_pack_skip">Nah, omitir. Me quedo sin conexión</string>
+    <string name="essentials_title">Esenciales</string>
+    <string name="essentials_subtitle">Por ahora, solo puedes elegir uno</string>
+    <string name="essentials_by">De %1$s</string>
+    <string name="essentials_by_version">De %1$s · %2$s</string>
+    <string name="essentials_loading">Buscando packs esenciales…</string>
+    <string name="essentials_unavailable">No se pudo cargar la lista. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="essentials_empty">Aún no hay packs esenciales. Omite este paso por ahora y agrega uno más tarde desde la tienda de módulos.</string>
+    <string name="essentials_installing">Instalando…</string>
+    <string name="essentials_installed">Instalado</string>
+    <string name="essentials_preinstalled">Preinstalado</string>
+    <string name="essentials_preinstalled_note">Viene con Mochy. Puedes desactivarlo cuando quieras en Ajustes → Módulos.</string>
+    <string name="essentials_install_changed">El archivo de este pack cambió después de ser aprobado, por lo que no se instaló.</string>
+    <string name="essentials_install_broken">No se pudo instalar este pack. Inténtalo de nuevo en un momento.</string>
+    <string name="essentials_install_offline">No se pudo descargar este pack. Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="essentials_install_not_signed">Este pack no está firmado para esta versión de Mochy.</string>
+    <string name="essentials_install_no_release">Este pack aún no tiene una versión para instalar.</string>
+    <string name="tutorial_subtitle">Lo básico para usar Mochy</string>
+    <string name="tutorial_editor_label">Editor del reproductor</string>
+    <string name="tutorial_gesture_label">Gestos del reproductor</string>
+    <string name="tutorial_menu_label">Menú del reproductor</string>
+    <string name="tutorial_sheet_label">Hojas</string>
+    <string name="tutorial_hold_cover">Mantén presionada la portada del reproductor</string>
+    <string name="tutorial_hold_done">Eso abre el editor. Elige un estilo, mueve cosas y hazlo tuyo.</string>
+    <string name="tutorial_swipe_cover">Desliza la portada a la izquierda o a la derecha</string>
+    <string name="tutorial_swipe_card">Ahora desliza la tarjeta inferior</string>
+    <string name="tutorial_gestures_done">La portada cambia de canción; la tarjeta alterna entre la letra y lo que sigue.</string>
+    <string name="tutorial_open_pill">Toca el reproductor pequeño de la parte inferior</string>
+    <string name="tutorial_swipe_down">Esto es una hoja. Deslízala hacia abajo para cerrarla</string>
+    <string name="tutorial_sheet_done">Todo lo que sube deslizándose en Mochy es una hoja, y se cierra de la misma forma.</string>
+    <string name="tutorial_finish">Finalizar</string>
+    <string name="tutorial_skip">Omitir tutorial</string>
+    <string name="tutorial_slide_card">Desliza la tarjeta inferior hacia arriba o hacia abajo para cambiarla</string>
+    <string name="tutorial_swipe_up_lyrics">Desliza hacia arriba en los controles para abrir la letra</string>
+    <string name="tutorial_tap_cover_close">Toca la portada, o desliza hacia abajo en el área del reproductor, para cerrarlas</string>
+    <string name="tutorial_lyrics_done">Así se abre y se cierra la letra. Puedes tocar la portada o deslizar hacia abajo en el área del reproductor cuando quieras.</string>
+    <string name="tutorial_tap_chevron">Toca el botón de la flecha para abrir las acciones rápidas</string>
+    <string name="tutorial_tap_other_menu">Toca Otro menú para abrir la hoja de ajustes</string>
+    <string name="tutorial_menu_done">Más opciones de la canción y ajustes del reproductor están en esta hoja. Desliza hacia abajo para cerrar cualquier hoja.</string>
+    <string name="tutorial_title">Tutorial</string>
+    <string name="tutorial_step">%1$d/%2$d · %3$s</string>
+    <string name="tutorial_song_one">Tarde azul</string>
+    <string name="tutorial_song_two">Por un café</string>
+    <string name="tutorial_artist">Mochy</string>
+    <string name="tutorial_lyric">Y toda la ciudad tararea</string>
 </resources>

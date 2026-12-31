@@ -10,6 +10,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.os.storage.StorageManager
 import android.provider.MediaStore
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.AllMigrations
 import com.mochyy.mochymusic.db.MusicDatabaseVersion
 import com.mochyy.mochymusic.playback.StoragePlaces
@@ -39,7 +40,7 @@ class TransferImporter @Inject constructor(
 
     /** unpacks and converts source, onProgress goes from 0 to 1; once it succeeds the app restarts to finish */
     suspend fun stage(source: Uri, onProgress: (Float) -> Unit): Result<TransferManifest> = withContext(Dispatchers.IO) {
-        if (!running.tryLock()) return@withContext Result.failure(TransferException("An import is already running."))
+        if (!running.tryLock()) return@withContext Result.failure(TransferException(context.getString(R.string.s3_transfer_import_running)))
         try {
             runCatching { unpackAndConvert(source, onProgress) }
                 .onFailure { TransferRestore.stagingDir(context).deleteRecursively() }
@@ -70,7 +71,7 @@ class TransferImporter @Inject constructor(
         // only reject upfront when Android reports a positive free-space figure that is genuinely smaller than needed; if the ROM returns 0/unknown (or huge 1TB+ statvfs quirk), proceed and rely on real ENOSPC
         if (externalDownloadsRoot == null && internalAvail in 1L until needed) {
             val needMb = ((needed + 999_999L) / 1_000_000L).coerceAtLeast(1L)
-            throw TransferException("Not enough free space. Mochy needs about $needMb MB free to import this.")
+            throw TransferException(context.getString(R.string.s3_transfer_import_need_space_mb, needMb))
         }
         val dbNeeded = MinSpareBytes
         if (externalDownloadsRoot != null && isTightOnInternalSpace(dbNeeded)) {
@@ -78,7 +79,7 @@ class TransferImporter @Inject constructor(
         }
         val dbAvail = internalAvailableBytes()
         if (externalDownloadsRoot != null && dbAvail in 1L until dbNeeded) {
-            throw TransferException("Not enough free space on this phone for your library database.")
+            throw TransferException(context.getString(R.string.s3_transfer_import_no_space_db))
         }
 
         val staging = TransferRestore.stagingDir(context).apply { deleteRecursively(); mkdirs() }
@@ -93,7 +94,7 @@ class TransferImporter @Inject constructor(
         val library = File(staging, TransferArchive.LibraryEntry)
         if (!library.exists()) {
             downloadsStage?.deleteRecursively()
-            throw TransferException("That export has no library inside. Export again from your old app.")
+            throw TransferException(context.getString(R.string.s3_transfer_import_no_library))
         }
 
         val moveToHere = pathMover(manifest)
@@ -195,7 +196,7 @@ class TransferImporter @Inject constructor(
 
     private fun readManifest(source: Uri): TransferManifest {
         val stream = context.contentResolver.openInputStream(source)
-            ?: throw TransferException("Couldn't open that file. Try picking it again.")
+            ?: throw TransferException(context.getString(R.string.s3_transfer_import_cant_open))
         val json = ZipInputStream(stream.buffered()).use { zip ->
             val first = zip.nextEntry
             if (first?.name != TransferArchive.ManifestEntry) throw NotAnExport()
@@ -203,11 +204,11 @@ class TransferImporter @Inject constructor(
         }
         val manifest = TransferManifest.fromJson(json) ?: throw NotAnExport()
         if (manifest.formatVersion > TransferArchive.FormatVersion || manifest.databaseVersion > MusicDatabaseVersion) {
-            throw TransferException("This export comes from a newer Mochy. Update Mochy first, then import it again.")
+            throw TransferException(context.getString(R.string.s3_transfer_import_newer))
         }
         // without a path room would fall back to an empty library, so refuse before touching anything
         if (!hasMigrationPath(manifest.databaseVersion, MusicDatabaseVersion)) {
-            throw TransferException("This export is too old for Mochy to read. Update your old app, export again and import that.")
+            throw TransferException(context.getString(R.string.s3_transfer_import_too_old))
         }
         return manifest
     }
@@ -220,7 +221,7 @@ class TransferImporter @Inject constructor(
             val n = input.read(buf)
             if (n < 0) break
             total += n
-            if (total > maxBytes) throw TransferException("This export contains an oversized metadata entry.")
+            if (total > maxBytes) throw TransferException(context.getString(R.string.s3_transfer_import_oversized_meta))
             out.write(buf, 0, n)
         }
         return out.toByteArray()
@@ -228,8 +229,8 @@ class TransferImporter @Inject constructor(
 
     // copies the known entries into staging (routing files/download/* straight to an SD card when chosen), everything else in the zip is ignored
     private fun unpack(source: Uri, staging: File, downloadsStage: File?, total: Long, onProgress: (Float) -> Unit) {
-        val stream = context.contentResolver.openInputStream(source)
-            ?: throw TransferException("Couldn't open that file. Try picking it again.")
+        fun open() = context.contentResolver.openInputStream(source)
+            ?: throw TransferException(context.getString(R.string.s3_transfer_import_cant_open))
         val root = staging.canonicalPath + File.separator
         val dlRoot = downloadsStage?.let { it.canonicalPath + File.separator }
         val dlPrefix = TransferArchive.FilesPrefix + StoredKind.Downloads.folder + "/"
@@ -237,46 +238,43 @@ class TransferImporter @Inject constructor(
         var copied = 0L
         var lastReported = 0f
         val buffer = ByteArray(128 * 1024)
-        ZipInputStream(stream.buffered(256 * 1024)).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                if (entry.isDirectory || !isWanted(entry.name)) continue
-                val toExternalDownloads = downloadsStage != null && entry.name.startsWith(dlPrefix)
-                val target = if (toExternalDownloads) {
-                    File(downloadsStage, entry.name.removePrefix(dlPrefix))
-                } else {
-                    File(staging, entry.name)
-                }
-                val expectedRoot = if (toExternalDownloads) dlRoot else root
-                // a crafted zip could point outside the folder with ../, this keeps every file inside it
-                if (expectedRoot == null || !target.canonicalPath.startsWith(expectedRoot)) continue
-                val isJsonMetadata = entry.name.endsWith(".json")
-                var entryWritten = 0L
-                target.parentFile?.mkdirs()
-                target.outputStream().buffered(256 * 1024).use { out ->
-                    while (true) {
-                        val read = zip.read(buffer)
-                        if (read < 0) break
-                        entryWritten += read
-                        copied += read
-                        if (isJsonMetadata && entryWritten > MaxJsonEntryBytes) {
-                            throw TransferException("This export contains an oversized settings file.")
-                        }
-                        if (copied > maxTotalBytes) {
-                            throw TransferException("This export expanded past its declared size.")
-                        }
-                        out.write(buffer, 0, read)
-                        if (total > 0) {
-                            val p = (copied.toDouble() / total).toFloat().coerceIn(0f, 0.97f)
-                            if (p - lastReported >= 0.01f) {
-                                lastReported = p
-                                onProgress(p)
-                            }
+        readTransferEntries(::open) { entry, input ->
+            if (entry.isDirectory || !isWanted(entry.name)) return@readTransferEntries
+            val toExternalDownloads = downloadsStage != null && entry.name.startsWith(dlPrefix)
+            val target = if (toExternalDownloads) {
+                File(downloadsStage, entry.name.removePrefix(dlPrefix))
+            } else {
+                File(staging, entry.name)
+            }
+            val expectedRoot = if (toExternalDownloads) dlRoot else root
+            // a crafted zip could point outside the folder with ../, this keeps every file inside it
+            if (expectedRoot == null || !target.canonicalPath.startsWith(expectedRoot)) return@readTransferEntries
+            val isJsonMetadata = entry.name.endsWith(".json")
+            var entryWritten = 0L
+            target.parentFile?.mkdirs()
+            target.outputStream().buffered(256 * 1024).use { out ->
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    entryWritten += read
+                    copied += read
+                    if (isJsonMetadata && entryWritten > MaxJsonEntryBytes) {
+                        throw TransferException(context.getString(R.string.s3_transfer_import_oversized_settings))
+                    }
+                    if (copied > maxTotalBytes) {
+                        throw TransferException(context.getString(R.string.s3_transfer_import_expanded_too_big))
+                    }
+                    out.write(buffer, 0, read)
+                    if (total > 0) {
+                        val p = (copied.toDouble() / total).toFloat().coerceIn(0f, 0.97f)
+                        if (p - lastReported >= 0.01f) {
+                            lastReported = p
+                            onProgress(p)
                         }
                     }
                 }
-                if (entry.time > 0) target.setLastModified(entry.time)
             }
+            if (entry.time > 0) target.setLastModified(entry.time)
         }
     }
 
@@ -316,7 +314,7 @@ class TransferImporter @Inject constructor(
             foldIntoOneFile(db)
             db.rawQuery("PRAGMA quick_check", null).use { cursor ->
                 if (!cursor.moveToFirst() || !cursor.getString(0).equals("ok", ignoreCase = true)) {
-                    throw TransferException("The library in that export is damaged. Export again from your old app.")
+                    throw TransferException(context.getString(R.string.s3_transfer_import_damaged))
                 }
             }
         }
@@ -413,9 +411,9 @@ class TransferImporter @Inject constructor(
             .any { it.message?.contains("ENOSPC", ignoreCase = true) == true || it.message?.contains("No space left", ignoreCase = true) == true }
         throw when {
             error is TransferException -> error
-            error is NotAnExport -> TransferException("That isn't a Mochy export. Pick the .zip you exported from your old app.")
-            noSpace -> TransferException("Not enough free space to finish importing this backup.", error)
-            else -> TransferException("Couldn't import that file. Try exporting again or picking the file again.", error)
+            error is NotAnExport -> TransferException(context.getString(R.string.s3_transfer_import_not_mochy))
+            noSpace -> TransferException(context.getString(R.string.s3_transfer_import_no_space_finish), error)
+            else -> TransferException(context.getString(R.string.s3_transfer_import_failed), error)
         }
     }
 

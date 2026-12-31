@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="security_settings">Seguridad y privacidad</string>
+    <string name="security_section_lock">Bloqueo</string>
+    <string name="security_passcode_lock">Bloqueo con código de acceso</string>
+    <string name="security_passcode_lock_desc">Pide el código de acceso de tu perfil cada vez que se inicia Mochy. La música sigue sonando desde la notificación.</string>
+    <string name="security_section_privacy">Privacidad</string>
+    <string name="security_block_audio">Bloquear grabación de audio</string>
+    <string name="security_block_audio_desc">Los grabadores de pantalla y otras apps reciben silencio en lugar de tu música. Los subtítulos en vivo siguen funcionando.</string>
+    <string name="security_section_network">Red</string>
+    <string name="security_allow_http">Permitir HTTP</string>
+    <string name="security_allow_http_desc">Permite que los módulos usen http sin cifrar hacia un servidor en este teléfono, como uno en Termux, o en tu red doméstica y Tailscale. Internet siempre se mantiene en https, y un módulo en este teléfono solo accede al puerto con el que se agregó.</string>
+    <string name="security_section_modules">Módulos</string>
+    <string name="security_allow_unverified">Permitir módulos con scripts no verificados</string>
+    <string name="security_allow_unverified_off">Los módulos con scripts que no están firmados por Mochy siguen bloqueados.</string>
+    <string name="security_allow_unverified_on">Activado. Mochy te avisará cada vez que agregues uno.</string>
+    <string name="security_allow_unverified_until">Activado hasta %1$s. Mochy te avisará cada vez que agregues uno.</string>
+    <string name="unverified_sure_title">¿Estás seguro?</string>
+    <string name="unverified_sure_body">Un módulo con scripts puede hacer cualquier cosa en Mochy, incluso acceder a tus cuentas. Normalmente los módulos se ejecutan aislados, ¡pero este script se ejecuta fuera del aislamiento!</string>
+    <string name="unverified_for_a_week">Sí, desactivar después de 1 semana</string>
+    <string name="unverified_keep_on">Sí, estoy de acuerdo</string>
+    <string name="unverified_allow_phrase">Estoy de acuerdo y acepto el riesgo de omitir esto</string>
+    <string name="warning_type_this">Escribe: %1$s</string>
+    <string name="unverified_add_title">Este módulo ejecuta scripts no verificados dentro de Mochy</string>
+    <string name="unverified_add_body">Activaste la excepción para estos módulos, pero siempre te lo recordaremos. Usar esto puede causar problemas en tu teléfono: que Mochy haga cosas por su cuenta y que tus cuentas e integraciones sean hackeadas. Mochy NO dará ayuda ni soporte si esto pasa. Ahora escribe esto en la casilla:</string>
+    <string name="unverified_add_phrase">Acepto el riesgo de usar %1$s y culpare a %2$s si algo pasa</string>
+    <string name="unverified_add_phrase_no_author">Acepto el riesgo de usar %1$s y culpare a su autor si algo pasa</string>
+    <string name="modules_blocked_not_signed_note">Por defecto, Mochy bloquea estos módulos. Puedes cambiarlo en Ajustes &gt; Seguridad y privacidad.</string>
+    <string name="modules_batch_unverified_alone">Agrega este por separado; primero tendrás que confirmar el riesgo.</string>
+</resources>

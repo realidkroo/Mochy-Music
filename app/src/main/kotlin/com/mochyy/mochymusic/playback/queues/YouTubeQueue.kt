@@ -10,7 +10,7 @@ import com.mochyy.mochymusic.module.catalog.NextResult
 import com.mochyy.mochymusic.extensions.toMediaItem
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.utils.AiMusicFilter
-import com.mochyy.mochymusic.utils.NotRecommended
+import com.mochyy.mochymusic.utils.RecommendationFilter
 import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -183,11 +183,10 @@ class YouTubeQueue(
         }
     }
 
-    // what a mix leaves out: songs you asked us not to recommend, and ai-made ones while that filter is on
+    // what a mix leaves out: songs you asked us not to recommend, artists you blocked, and ai-made ones while that filter is on
     private fun droppedFromMix(): (MediaItem) -> Boolean {
-        val hidden = NotRecommended.songs
         val hideAi = AiMusicFilter.isOn
-        return { item -> item.mediaId in hidden || (hideAi && AiMusicFilter.looksAi(item)) }
+        return { item -> RecommendationFilter.unwanted(item) || (hideAi && AiMusicFilter.looksAi(item)) }
     }
 
     // a song on its own or a radio is youtube picking for you, curated (RDCLAK) and normal playlists and albums play as they are

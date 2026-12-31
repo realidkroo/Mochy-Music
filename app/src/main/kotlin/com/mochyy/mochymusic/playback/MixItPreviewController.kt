@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.playback
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -9,6 +11,7 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.crossmix.CrossmixPlan
 import com.mochyy.mochymusic.crossmix.CrossmixRole
 import com.mochyy.mochymusic.crossmix.TrackAnalysis
@@ -54,10 +57,26 @@ class MixItPreviewController(
         fun targetVolume(): Float
         fun learnedStartLatencyMs(): Double
         fun onPreviewActiveChanged(active: Boolean) {}
+
+        // the service host is an inner class carrying the app service (a Context); find it without widening the host contract
+        fun appContext(): Context? {
+            if (this is Context) return this
+            return runCatching {
+                javaClass.declaredFields.firstNotNullOfOrNull { field ->
+                    if (!Context::class.java.isAssignableFrom(field.type)) return@firstNotNullOfOrNull null
+                    field.isAccessible = true
+                    field.get(this) as? Context
+                }
+            }.getOrNull()
+        }
     }
 
     private val _state = MutableStateFlow(MixItPreviewState())
     val state: StateFlow<MixItPreviewState> = _state.asStateFlow()
+
+    private val appContext: Context? by lazy { host.appContext()?.applicationContext }
+
+    private fun message(@StringRes id: Int): String? = appContext?.getString(id)
 
     private var job: Job? = null
     private var outPlayer: ExoPlayer? = null
@@ -152,7 +171,7 @@ class MixItPreviewController(
             val outProc = host.processorFor(out)
             val inProc = host.processorFor(inc)
             if (outProc == null || inProc == null) {
-                _state.value = MixItPreviewState(error = "Audio preview unavailable")
+                _state.value = MixItPreviewState(error = message(R.string.sweep2_preview_unavailable))
                 return
             }
 
@@ -176,14 +195,14 @@ class MixItPreviewController(
             val deadline = System.currentTimeMillis() + PrepareTimeoutMs
             while (coroutineContext.isActive) {
                 if (outFailed || inFailed) {
-                    _state.value = MixItPreviewState(error = "Couldn't load audio stream for preview")
+                    _state.value = MixItPreviewState(error = message(R.string.sweep2_preview_stream_failed))
                     return
                 }
                 val outReady = out.playbackState == Player.STATE_READY && outProc.configured
                 val inReady = inc.playbackState == Player.STATE_READY && inProc.configured
                 if (outReady && inReady) break
                 if (System.currentTimeMillis() > deadline) {
-                    _state.value = MixItPreviewState(error = "Preview timed out while loading")
+                    _state.value = MixItPreviewState(error = message(R.string.sweep2_preview_timeout))
                     return
                 }
                 delay(40)
@@ -192,7 +211,7 @@ class MixItPreviewController(
             inc.removeListener(inListener)
 
             if (outProc.unsupported || inProc.unsupported) {
-                _state.value = MixItPreviewState(error = "This track's audio format can't be previewed")
+                _state.value = MixItPreviewState(error = message(R.string.sweep2_preview_format_unavailable))
                 return
             }
 
@@ -281,7 +300,7 @@ class MixItPreviewController(
             }
         } catch (t: Throwable) {
             if (t is kotlinx.coroutines.CancellationException) throw t
-            _state.value = MixItPreviewState(error = t.message ?: "Preview stopped")
+            _state.value = MixItPreviewState(error = t.message ?: message(R.string.sweep2_preview_stopped))
         } finally {
             releasePlayers()
             host.onPreviewActiveChanged(false)

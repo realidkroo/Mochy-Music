@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- profiles on one phone: who's listening, the profile sheet, passcodes and the backup question (ui/screens/profiles) -->
+<resources>
+    <string name="profiles_whos_listening">Ai đang nghe?</string>
+    <string name="profiles_or">hoặc</string>
+    <string name="profiles_create_new">Tạo hồ sơ mới</string>
+    <string name="profiles_unnamed">Chưa có tên</string>
+    <string name="profiles_locked_cd">Có mật mã</string>
+
+    <string name="profiles_enter_passcode">Nhập mật mã</string>
+    <plurals name="profiles_wrong_passcode">
+        <item quantity="one">Chưa đúng. Còn %1$d lần thử trước khi phải chờ một lúc.</item>
+        <item quantity="other">Chưa đúng. Còn %1$d lần thử trước khi phải chờ một lúc.</item>
+    </plurals>
+    <string name="profiles_wait">Thử quá nhiều lần. Hãy thử lại sau %1$s.</string>
+    <plurals name="profiles_seconds">
+        <item quantity="one">%1$d giây</item>
+        <item quantity="other">%1$d giây</item>
+    </plurals>
+
+    <string name="profiles_forgot">Quên mật mã?</string>
+    <string name="profiles_answer_hint">Câu trả lời của bạn</string>
+    <string name="profiles_answer_wrong">Câu trả lời không khớp.</string>
+    <string name="profiles_answer_wait">Thử quá nhiều lần. Chờ một chút rồi thử lại.</string>
+    <string name="profiles_continue">Tiếp tục</string>
+    <string name="profiles_passcode_removed">Đã xóa mật mã. Bạn có thể đặt mật mã mới trong Chỉnh sửa hồ sơ.</string>
+
+    <string name="profiles_create_title">Tạo hồ sơ mới</string>
+    <string name="profiles_username">Tên người dùng</string>
+    <string name="profiles_username_hint">Chúng tôi nên gọi bạn là gì?</string>
+    <string name="profiles_passcode">Mật mã</string>
+    <string name="profiles_passcode_optional">Tùy chọn, 6 chữ số. Để trống nếu bạn không muốn đặt.</string>
+    <string name="profiles_create_button">Tạo hồ sơ</string>
+
+    <string name="profiles_sheet_title">Hồ sơ</string>
+    <string name="profiles_mochy_page">Trang Mochy</string>
+    <string name="profiles_edit_home">Sửa trang chính</string>
+    <string name="profiles_switch_to">chuyển sang</string>
+    <string name="edit_home_subtitle">Kéo để sắp xếp lại, vuốt trái để xóa</string>
+    <string name="edit_home_hidden">Thêm lại</string>
+    <string name="edit_home_reset">Đặt lại</string>
+    <string name="edit_home_remove_cd">Xóa danh mục</string>
+    <string name="edit_home_add_cd">Thêm lại danh mục</string>
+    <string name="edit_home_reorder_cd">Kéo để sắp xếp lại</string>
+    <string name="home_section_recommendations">Dành cho bạn</string>
+    <string name="home_section_discover_feed">Bảng khám phá</string>
+    <string name="profiles_edit_cd">Chỉnh sửa hồ sơ</string>
+    <string name="profiles_delete_cd">Xóa hồ sơ</string>
+    <string name="profiles_export_cd">Xuất hồ sơ</string>
+    <string name="profiles_exported">Đã xuất hồ sơ</string>
+    <string name="profiles_cancel">Hủy</string>
+
+    <string name="profiles_delete_title">Xóa %1$s?</string>
+    <string name="profiles_delete_body">Thư viện, lịch sử, cài đặt, thông tin đăng nhập và bản tải xuống của người đó sẽ bị xóa khỏi điện thoại này. Không thể hoàn tác.</string>
+    <string name="profiles_delete_last_body">Đây là hồ sơ cuối cùng. Mọi thứ sẽ bị xóa và Mochy bắt đầu lại từ thiết lập ban đầu. Không thể hoàn tác.</string>
+    <string name="profiles_delete_passcode">Nhập mật mã của họ để xóa</string>
+    <string name="profiles_delete_confirm">Xóa</string>
+
+    <string name="profiles_set_passcode">Đặt mật mã</string>
+    <string name="profiles_change_passcode">Đổi mật mã</string>
+    <string name="profiles_remove_passcode">Xóa mật mã</string>
+    <string name="profiles_add_backup_question">Thêm câu hỏi khôi phục</string>
+    <string name="profiles_change_backup_question">Đổi câu hỏi khôi phục</string>
+    <string name="profiles_passcode_current">Nhập mật mã hiện tại</string>
+    <string name="profiles_passcode_new">Chọn mật mã 6 chữ số</string>
+    <string name="profiles_passcode_repeat">Nhập lại</string>
+    <string name="profiles_passcode_mismatch">Không khớp. Hãy thử lại.</string>
+    <string name="profiles_passcode_saved">Đã lưu mật mã</string>
+    <string name="profiles_passcode_removed_plain">Đã xóa mật mã</string>
+
+    <string name="profiles_backup_title">Câu hỏi khôi phục</string>
+    <string name="profiles_backup_body">Nếu quên mật mã, câu trả lời đúng sẽ giúp bạn vào lại.</string>
+    <string name="profiles_backup_question_hint">Một câu hỏi chỉ bạn biết câu trả lời</string>
+    <string name="profiles_backup_saved">Đã lưu câu hỏi khôi phục</string>
+    <string name="profiles_save">Lưu</string>
+</resources>

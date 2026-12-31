@@ -27,4 +27,6 @@ class SocialsViewModel @Inject constructor(
     suspend fun signIn(): Uri? = if (socials.connect()) null else socials.discordLoginUri()
 
     fun cancelWaiting() = socials.cancelDiscordWait()
+
+    suspend fun pasteCode(code: String): String? = socials.pasteDiscordCode(code)
 }

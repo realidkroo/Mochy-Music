@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,7 +52,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.AccountChannelHandleKey
-import com.mochyy.mochymusic.constants.AccountEmailKey
 import com.mochyy.mochymusic.constants.AccountNameKey
 import com.mochyy.mochymusic.constants.LastFullSyncKey
 import com.mochyy.mochymusic.constants.SelectedYtmPlaylistsKey
@@ -103,7 +101,6 @@ fun YouTubeSyncScreen(
     val signedIn = rememberYouTubeSignedIn()
     val overlay = LocalZoomOutOverlayState.current
     val accountName by rememberPreference(AccountNameKey, "")
-    val accountEmail by rememberPreference(AccountEmailKey, "")
     val accountHandle by rememberPreference(AccountChannelHandleKey, "")
     val isPremium by rememberPreference(YtAccountIsPremiumKey, false)
     val syncHold by rememberPreference(YtSyncHoldKey, false)
@@ -158,41 +155,41 @@ fun YouTubeSyncScreen(
     ) {
         IntegrationPageSubtitle(stringResource(R.string.yt_integration_subtitle))
 
-        // Account hero card
-        YouTubeAccountHeroCard(
-            signedIn = signedIn,
-            accountName = accountName,
-            accountEmail = accountEmail,
-            accountHandle = accountHandle,
-            isPremium = isPremium,
-            syncHold = syncHold,
-            pendingCount = state.pendingCount,
-            lastSyncedText = lastSyncedText,
-            onCopyChannel = { handle ->
-                val normalized = if (handle.startsWith("@")) handle else "@$handle"
-                val url = "https://music.youtube.com/$normalized"
-                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                cm?.setPrimaryClip(ClipData.newPlainText(accountName.ifBlank { "YouTube Music" }, url))
-                TopToaster.show(text = context.getString(R.string.link_copied), iconRes = R.drawable.link)
-            },
-        )
+        if (signedIn) {
+            val avatar by viewModel.ytAvatar.collectAsState()
+            // a switch changes the name, and the picture follows
+            LaunchedEffect(accountName) { viewModel.loadYouTubeAccounts() }
+            YouTubeAccountHeader(
+                name = accountName,
+                isPremium = isPremium,
+                avatarUrl = avatar,
+                lastSyncedText = lastSyncedText,
+                pendingCount = state.pendingCount,
+                syncing = isBusy,
+                onSyncNow = viewModel::syncNow,
+                onSwitchAccount = { overlay.showYouTubeAccountsSheet(viewModel) },
+                onCopyChannel = accountHandle.takeIf { it.isNotBlank() }?.let { handle ->
+                    {
+                        val normalized = if (handle.startsWith("@")) handle else "@$handle"
+                        val url = "https://music.youtube.com/$normalized"
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText(accountName.ifBlank { "YouTube Music" }, url))
+                        TopToaster.show(text = context.getString(R.string.link_copied), iconRes = R.drawable.link)
+                    }
+                },
+            )
+        } else {
+            YouTubeSignedOutCard()
 
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(12.dp))
 
-        // Primary action button
-        PrimaryPillButton(
-            text = if (signedIn) {
-                if (isBusy) state.label.ifBlank { liveSync.currentOperation.ifBlank { stringResource(R.string.yt_sync_now_title) } }
-                else stringResource(R.string.yt_sync_now_title)
-            } else {
-                stringResource(R.string.yt_sync_sign_in_title)
-            },
-            loading = signedIn && isBusy,
-            enabled = !signedIn || !isBusy,
-            onClick = {
-                if (signedIn) viewModel.syncNow() else overlay.showYouTubeSignInSheet()
-            },
-        )
+            PrimaryPillButton(
+                text = stringResource(R.string.yt_sync_sign_in_title),
+                loading = false,
+                enabled = true,
+                onClick = { overlay.showYouTubeSignInSheet() },
+            )
+        }
 
         // Paused-by-undo banner
         AnimatedVisibility(visible = signedIn && syncHold && !isBusy) {
@@ -523,19 +520,9 @@ fun YouTubeSyncScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+// the page's top while nobody is signed in: the youtube logo and a nudge to sign in
 @Composable
-private fun YouTubeAccountHeroCard(
-    signedIn: Boolean,
-    accountName: String,
-    accountEmail: String,
-    accountHandle: String,
-    isPremium: Boolean,
-    syncHold: Boolean,
-    pendingCount: Int,
-    lastSyncedText: String?,
-    onCopyChannel: (String) -> Unit,
-) {
+private fun YouTubeSignedOutCard() {
     DiscordCard {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -553,69 +540,20 @@ private fun YouTubeAccountHeroCard(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = if (signedIn) accountName.ifBlank { stringResource(R.string.yt_sync_signed_in) }
-                    else stringResource(R.string.yt_integration_not_signed_in),
+                    text = stringResource(R.string.yt_integration_not_signed_in),
                     color = DiscordColors.Primary,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val subtitle = if (signedIn) {
-                    listOfNotNull(
-                        accountEmail.takeIf { it.isNotBlank() },
-                        accountHandle.takeIf { it.isNotBlank() },
-                    ).joinToString(" · ").ifBlank { stringResource(R.string.module_youtube_name) }
-                } else {
-                    stringResource(R.string.yt_integration_not_signed_in_desc)
-                }
                 Text(
-                    text = subtitle,
+                    text = stringResource(R.string.yt_integration_not_signed_in_desc),
                     color = DiscordColors.Secondary,
                     fontSize = 12.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            if (signedIn && accountHandle.isNotBlank()) {
-                IconButton(onClick = { onCopyChannel(accountHandle) }) {
-                    Icon(
-                        painter = painterResource(R.drawable.link),
-                        contentDescription = stringResource(R.string.copy_link),
-                        tint = DiscordColors.Secondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-        }
-
-        if (signedIn) {
-            Spacer(Modifier.height(12.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                StatusPill(
-                    text = if (syncHold) stringResource(R.string.yt_integration_hold_title) else stringResource(R.string.integration_connected),
-                    dotColor = if (syncHold) StatusAmber else StatusGreen,
-                )
-                if (isPremium) {
-                    StatusPill(
-                        text = stringResource(R.string.yt_integration_premium_badge),
-                        dotColor = YouTubeBrandRed,
-                    )
-                }
-                if (pendingCount > 0) {
-                    StatusPill(
-                        text = stringResource(R.string.yt_integration_pending_badge, pendingCount),
-                        dotColor = StatusAmber,
-                    )
-                }
-                StatusPill(
-                    text = lastSyncedText?.let { stringResource(R.string.yt_integration_synced_ago, it) }
-                        ?: stringResource(R.string.yt_integration_never_synced),
-                    dotColor = null,
                 )
             }
         }

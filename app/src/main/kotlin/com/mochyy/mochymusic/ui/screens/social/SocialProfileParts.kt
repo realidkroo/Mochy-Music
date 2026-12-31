@@ -6,7 +6,6 @@ import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -64,6 +63,7 @@ import com.mochyy.mochymusic.together.RoomMember
 import com.mochyy.mochymusic.together.RoomUi
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.screens.profile.ProfileMorphState
 import com.mochyy.mochymusic.ui.screens.profile.landedOnly
 import com.mochyy.mochymusic.ui.screens.profile.reveal

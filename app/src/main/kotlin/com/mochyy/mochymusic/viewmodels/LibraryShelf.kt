@@ -2,7 +2,9 @@
 
 package com.mochyy.mochymusic.viewmodels
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.Artist
 import com.mochyy.mochymusic.db.entities.Playlist
@@ -27,15 +29,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 // which slice, the key is its part of the routes and of the song lists' names and the label names the queue its songs play in
-enum class LibraryShelfKind(val key: String, val label: String) {
+enum class LibraryShelfKind(val key: String, @StringRes val labelRes: Int) {
     /** The user's own audio files, imported from the phone or its folders. */
-    Local("local", "Local"),
+    Local("local", R.string.ui_library_shelf_local),
 
     /** Songs the player kept whole in its cache while streaming them. */
-    Cached("cached", "Cached"),
+    Cached("cached", R.string.ui_library_shelf_cached),
 
     /** Songs downloaded for offline. */
-    Downloaded("downloaded", "Downloaded"),
+    Downloaded("downloaded", R.string.ui_library_shelf_downloaded),
 }
 
 // one slice of the library and everything that comes from its songs, refreshartists runs while the artists are watched for artists nothing else fetches pictures for
@@ -60,6 +62,7 @@ class LibraryShelf internal constructor(
     /** Only the liked songs that are on the shelf; every liked song is what Liked songs is for. */
     val liked: StateFlow<List<Song>> = songs
         .map { list -> list.filter { it.song.liked } }
+        .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     // the albums the songs belong to built from the sogns themselves, since a downloaded or cached song never added to the library has no album in the library's list and an imported file only has its album as a tag
@@ -98,12 +101,16 @@ class LibraryShelf internal constructor(
 }
 
 // runs refresh beside the list not in its way so the list still updates at once, a slow fetch only means the next pass starts from the newest list, and it stops with the list when nobody watches it
-private fun Flow<List<Artist>>.withArtistRefresh(refresh: (suspend (List<Artist>) -> Unit)?): Flow<List<Artist>> {
+internal fun Flow<List<Artist>>.withArtistRefresh(refresh: (suspend (List<Artist>) -> Unit)?): Flow<List<Artist>> {
     if (refresh == null) return this
     val upstream = this
     return channelFlow {
         val newest = MutableStateFlow<List<Artist>?>(null)
-        launch(Dispatchers.IO) { newest.filterNotNull().collect { refresh(it) } }
+        launch(Dispatchers.IO) {
+            // let the library settle before looking up missing artist pictures
+            kotlinx.coroutines.delay(2_000L)
+            newest.filterNotNull().collect { refresh(it) }
+        }
         upstream.collect { list ->
             send(list)
             newest.value = list

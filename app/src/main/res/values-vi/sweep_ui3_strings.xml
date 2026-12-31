@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dev spaces -->
+    <string name="s3_dev_rate_limited">GitHub đang giới hạn tần suất yêu cầu, hãy thử lại sau vài phút</string>
+    <string name="s3_dev_donate_me">Ủng hộ mình nhé!</string>
+
+    <!-- Import source labels -->
+    <string name="s3_import_source_other">nguồn khác</string>
+
+    <!-- Playback stream failure and banners -->
+    <string name="s3_stream_failed_reason">Phát luồng thất bại: %1$s</string>
+    <string name="s3_stream_reason_no_internet">không có kết nối mạng</string>
+    <string name="s3_stream_reason_server_error">lỗi máy chủ %1$d</string>
+    <string name="s3_stream_reason_unknown">lỗi không xác định</string>
+    <string name="s3_stream_reason_timeout">kết nối quá thời gian</string>
+    <string name="s3_stream_reason_interrupted">kết nối bị gián đoạn</string>
+    <string name="s3_stream_reason_ssl">kết nối bảo mật thất bại</string>
+    <string name="s3_stream_reason_not_found">không tìm thấy luồng</string>
+    <string name="s3_stream_reason_cache">lỗi bộ nhớ đệm</string>
+    <string name="s3_stream_reason_stream_interrupted">luồng bị gián đoạn</string>
+    <string name="s3_stream_reason_broken_file">tệp âm thanh trả về bị hỏng</string>
+    <string name="s3_audio_unknown_format">định dạng không rõ</string>
+    <string name="s3_audio_cant_decode_song">Điện thoại này không giải mã được âm thanh của bài hát này (%1$s)</string>
+    <string name="s3_decoder_no_codec_available">Điện thoại này không có bộ giải mã %1$s</string>
+    <string name="s3_decoder_no_codec_at_rate">Điện thoại này không có bộ giải mã %1$s cho %2$s kHz</string>
+    <string name="s3_decoder_cant_decode_codec">Điện thoại này không giải mã được %1$s</string>
+    <string name="s3_decoder_playing">%1$s · đang phát trên %2$s</string>
+    <string name="s3_decoder_playing_codec">%1$s · đang phát bằng %2$s trên %3$s</string>
+    <string name="s3_lyrics_synced_banner">Lời bài hát đã khớp với giọng hát</string>
+    <string name="s3_offline_nothing_after">Chế độ ngoại tuyến: không còn bài nào sau bài này trên thiết bị của bạn</string>
+    <string name="s3_playing_from">Đang phát từ %1$s</string>
+    <string name="s3_playing_from_this_device">thiết bị này</string>
+    <string name="s3_playing_from_this_device_label">Thiết bị này</string>
+    <string name="s3_playing_from_downloads">mục tải xuống của bạn</string>
+    <string name="s3_playing_from_downloads_label">Mục tải xuống của bạn</string>
+    <string name="s3_playing_from_phone">điện thoại của bạn</string>
+    <string name="s3_playing_from_phone_label">Điện thoại của bạn</string>
+    <string name="s3_playing_from_computer">máy tính của bạn</string>
+    <string name="s3_playing_from_computer_label">Máy tính của bạn</string>
+    <string name="s3_fallback_trying_next">%1$s không thể phát bài này · đang thử %2$s</string>
+    <string name="s3_no_streaming_unplugged">tính năng phát trực tuyến đang bị tắt trong Trình quản lý ứng dụng</string>
+    <string name="s3_stream_unavailable_selected">Luồng đã chọn không khả dụng</string>
+    <string name="s3_no_providers_youtube_off">không nhà cung cấp nào có bài này, và YouTube Music đang tắt</string>
+    <string name="s3_all_providers_failed">mọi nhà cung cấp đều thất bại với bài này</string>
+    <string name="s3_lyrics_auto_listen_timeout">Lắng nghe quá lâu. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="s3_lyrics_auto_listen_failed">Không thể nghe bài hát này. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="s3_lyrics_auto_too_little">Không đủ dữ liệu bài hát truyền về để nghe được giọng hát.</string>
+    <string name="s3_lyrics_auto_no_match">Không thể khớp giọng hát với lời bài hát này. Có thể lời dành cho phiên bản khác, hoặc bạn có thể chỉnh thủ công.</string>
+
+    <!-- Queue toasts -->
+    <string name="s3_queue_added_song">Đã thêm %1$s vào hàng đợi</string>
+    <string name="s3_queue_added_songs">Đã thêm %1$d bài hát vào hàng đợi</string>
+    <string name="s3_queue_fallback_song">bài hát</string>
+    <string name="s3_queue_removed_song">Đã xóa %1$s khỏi hàng đợi</string>
+    <string name="s3_queue_removed_songs">Đã xóa %1$d bài hát khỏi hàng đợi</string>
+
+    <!-- Playlist re-sync and account import -->
+    <string name="s3_resync_not_imported">Danh sách phát này không đến từ dịch vụ âm nhạc nào, nên không có gì để đồng bộ lại.</string>
+    <string name="s3_resync_busy">Một lần nhập vẫn đang chạy. Hãy thử lại khi xong.</string>
+    <string name="s3_resync_paste_link_for">Dán liên kết danh sách phát trên %1$s.</string>
+    <string name="s3_resync_wrong_source_link">Đó là liên kết %1$s, nhưng danh sách phát này đến từ %2$s.</string>
+    <string name="s3_resync_spotify_limit_note">Spotify chỉ chia sẻ %1$d bài hát đầu tiên của danh sách phát qua liên kết. Hãy đồng bộ lại để đăng nhập và kiểm tra phần còn lại.</string>
+    <string name="s3_resync_sign_in_youtube">Hãy đăng nhập YouTube trước rồi thử lại.</string>
+    <string name="s3_resync_playlist_not_found">Không tìm thấy \"%1$s\" trong danh sách phát YouTube Music của bạn.</string>
+    <string name="s3_resync_nothing_from_service">Không còn gì từ %1$s để đồng bộ lại nữa.</string>
+    <string name="s3_resync_missing_from_library">Không tìm thấy %1$s trong thư viện %2$s của bạn.</string>
+
+    <!-- Transfer export and import -->
+    <plurals name="s3_transfer_welcome_missing">
+        <item quantity="other">Chào mừng trở lại! Thư viện của bạn đã ở đây, nhưng không tìm thấy %1$d bài hát cục bộ trên điện thoại này.</item>
+    </plurals>
+    <string name="s3_transfer_welcome_here">Chào mừng trở lại! Toàn bộ thư viện của bạn đã ở đây.</string>
+    <string name="s3_transfer_export_running">Một bản xuất đang chạy.</string>
+    <string name="s3_transfer_export_no_space">Không đủ dung lượng trống để xuất. Hãy giải phóng bộ nhớ rồi thử lại.</string>
+    <string name="s3_transfer_export_failed">Không thể xuất. Hãy chọn thư mục khác rồi thử lại.</string>
+    <string name="s3_transfer_export_failed_retry">Không thể xuất. Hãy thử lại.</string>
+    <string name="s3_transfer_export_open_failed">Không thể mở tệp bạn đã chọn. Hãy chọn thư mục khác.</string>
+    <string name="s3_transfer_export_empty">Bản xuất tạo ra tệp rỗng. Hãy chọn thư mục khác.</string>
+    <string name="s3_transfer_import_running">Một bản nhập đang chạy.</string>
+    <string name="s3_transfer_import_need_space_mb">Không đủ dung lượng trống. Mochy cần khoảng %1$d MB trống để nhập dữ liệu này.</string>
+    <string name="s3_transfer_import_no_space_db">Không đủ dung lượng trống trên điện thoại này cho cơ sở dữ liệu thư viện của bạn.</string>
+    <string name="s3_transfer_import_no_library">Bản xuất đó không chứa thư viện. Hãy xuất lại từ ứng dụng cũ của bạn.</string>
+    <string name="s3_transfer_import_cant_open">Không thể mở tệp đó. Hãy chọn lại.</string>
+    <string name="s3_transfer_import_newer">Bản xuất này đến từ Mochy mới hơn. Hãy cập nhật Mochy trước rồi nhập lại.</string>
+    <string name="s3_transfer_import_too_old">Bản xuất này quá cũ để Mochy đọc được. Hãy cập nhật ứng dụng cũ, xuất lại rồi nhập bản đó.</string>
+    <string name="s3_transfer_import_oversized_meta">Bản xuất này chứa mục siêu dữ liệu quá lớn.</string>
+    <string name="s3_transfer_import_oversized_settings">Bản xuất này chứa tệp cài đặt quá lớn.</string>
+    <string name="s3_transfer_import_expanded_too_big">Bản xuất này giải nén vượt quá kích thước đã khai báo.</string>
+    <string name="s3_transfer_import_damaged">Thư viện trong bản xuất đó bị hỏng. Hãy xuất lại từ ứng dụng cũ của bạn.</string>
+    <string name="s3_transfer_import_not_mochy">Đó không phải bản xuất Mochy. Hãy chọn tệp .zip bạn đã xuất từ ứng dụng cũ.</string>
+    <string name="s3_transfer_import_no_space_finish">Không đủ dung lượng trống để hoàn tất nhập bản sao lưu này.</string>
+    <string name="s3_transfer_import_failed">Không thể nhập tệp đó. Hãy xuất lại hoặc chọn lại tệp.</string>
+
+    <!-- Link import -->
+    <string name="s3_link_not_a_link">Có vẻ đó không phải là liên kết.</string>
+    <string name="s3_link_paste_supported">Dán liên kết Spotify, Apple Music, Tidal, Deezer, YouTube Music hoặc SoundCloud.</string>
+    <string name="s3_link_couldnt_reach_server">Không thể kết nối máy chủ - hãy kiểm tra kết nối của bạn.</string>
+    <string name="s3_link_not_found_public">Không tìm thấy %1$s. Nó có công khai không?</string>
+    <string name="s3_link_answered_error">%1$s trả về lỗi (%2$d).</string>
+    <string name="s3_link_rate_limiting">%1$s đang giới hạn tần suất yêu cầu. Hãy thử lại sau một phút.</string>
+    <string name="s3_link_paste_spotify">Dán liên kết danh sách phát, album hoặc bài hát Spotify.</string>
+    <string name="s3_link_spotify_unavailable">Trang %1$s Spotify đó là riêng tư, không khả dụng ở khu vực này, hoặc Spotify đã thay đổi trang.</string>
+    <string name="s3_link_spotify_no_songs">Trang %1$s Spotify đó không có bài hát nào đọc được.</string>
+    <string name="s3_link_spotify_public_limit">Liên kết Spotify công khai chỉ chia sẻ %1$d bài hát đầu tiên. Hãy đăng nhập trong Cài đặt → Tích hợp → Spotify để sao chép toàn bộ danh sách phát.</string>
+    <string name="s3_link_paste_apple">Dán liên kết danh sách phát, album hoặc bài hát Apple Music.</string>
+    <string name="s3_link_apple_open_failed">Không thể mở %1$s Apple Music đó. Nó có công khai không?</string>
+    <string name="s3_link_apple_no_track_data">Apple Music không có dữ liệu bài hát trên trang đó. Hãy đăng nhập trong Tích hợp → Apple Music để được hỗ trợ đầy đủ.</string>
+    <string name="s3_link_apple_private_missing">Trang %1$s Apple Music đó là riêng tư hoặc không tồn tại.</string>
+    <string name="s3_link_apple_no_songs">Trang %1$s Apple Music đó không có bài hát nào đọc được.</string>
+    <string name="s3_link_apple_partial">Trang web Apple Music chỉ liệt kê %1$d trên %2$d bài hát. Hãy đăng nhập trong Tích hợp → Apple Music để xem đầy đủ.</string>
+    <string name="s3_link_paste_tidal">Dán liên kết danh sách phát, album hoặc bài hát Tidal.</string>
+    <string name="s3_link_tidal_read_failed">Không thể đọc %1$s Tidal đó. Hãy đảm bảo nó công khai, hoặc đăng nhập qua nhập tài khoản Tidal.</string>
+    <string name="s3_link_paste_deezer">Dán liên kết danh sách phát, album hoặc bài hát Deezer.</string>
+    <string name="s3_link_deezer_track_missing">Không tìm thấy bài hát Deezer đó.</string>
+    <string name="s3_link_deezer_no_songs">Trang %1$s Deezer đó không có bài hát nào đọc được.</string>
+    <string name="s3_link_deezer_unreadable">Deezer gửi dữ liệu không đọc được.</string>
+    <string name="s3_link_deezer_private">Danh sách phát Deezer đó là riêng tư hoặc không tồn tại.</string>
+    <string name="s3_link_deezer_error">Deezer: %1$s</string>
+    <string name="s3_link_deezer_rate_limited">Deezer đang giới hạn tần suất yêu cầu. Hãy thử lại sau ít phút.</string>
+    <string name="s3_link_paste_youtube">Dán liên kết danh sách phát, album hoặc bài hát YouTube hoặc YouTube Music.</string>
+    <string name="s3_link_youtube_dynamic_mix">Đó là bản trộn YouTube động thay đổi mỗi lần - hãy lưu nó thành danh sách phát trước.</string>
+    <string name="s3_link_youtube_playlist_open_failed">Không thể mở danh sách phát YouTube đó. Nó có công khai hoặc không niêm yết không?</string>
+    <string name="s3_link_youtube_playlist_empty">Danh sách phát YouTube đó trống.</string>
+    <string name="s3_link_youtube_partial">YouTube hiện chỉ trả về %1$d bài hát đầu tiên của danh sách phát này.</string>
+    <string name="s3_link_youtube_album_open_failed">Không thể mở album YouTube Music đó.</string>
+    <string name="s3_link_album_empty">Album đó không có bài hát.</string>
+    <string name="s3_link_youtube_track_title">Bài hát YouTube %1$s</string>
+    <string name="s3_link_paste_soundcloud">Dán liên kết danh sách phát hoặc album SoundCloud.</string>
+    <string name="s3_link_soundcloud_unreadable">SoundCloud gửi dữ liệu không đọc được.</string>
+    <string name="s3_link_soundcloud_no_songs">Danh sách phát SoundCloud đó không có bài hát nào đọc được.</string>
+    <string name="s3_link_soundcloud_private">Danh sách phát SoundCloud đó là riêng tư hoặc không tồn tại.</string>
+    <string name="s3_link_soundcloud_rate_limited">SoundCloud đang giới hạn tần suất yêu cầu. Hãy thử lại sau một phút.</string>
+    <string name="s3_link_soundcloud_error">SoundCloud trả về lỗi (%1$d).</string>
+    <string name="s3_link_soundcloud_denied">SoundCloud không cho chúng tôi truy cập. Hãy thử lại sau ít phút.</string>
+    <string name="s3_link_soundcloud_page_changed">SoundCloud đã thay đổi trang, nên hiện không thể đọc liên kết từ đó.</string>
+    <string name="s3_link_soundcloud_playlist_name">Danh sách phát SoundCloud</string>
+
+    <!-- Account import -->
+    <string name="s3_account_cant_reach">Không thể kết nối %1$s. Hãy kiểm tra kết nối của bạn.</string>
+    <string name="s3_account_unreadable">%1$s gửi dữ liệu không đọc được.</string>
+    <string name="s3_account_signed_out">%1$s đã đăng xuất tài khoản của bạn. Hãy đăng nhập lại.</string>
+    <string name="s3_account_forbidden">%1$s không chia sẻ mục này (403).</string>
+    <string name="s3_account_error">%1$s trả về lỗi (%2$d).</string>
+    <string name="s3_account_busy">%1$s đang bận. Hãy thử lại sau một phút.</string>
+    <string name="s3_account_ytm_playlists_failed">Không thể đọc danh sách phát YouTube Music của bạn. Hãy kiểm tra xem bạn đã đăng nhập chưa.</string>
+    <string name="s3_account_ytm_playlist_open_failed">Không thể mở \"%1$s\" trên YouTube Music.</string>
+    <string name="s3_account_liked_music">Nhạc đã thích</string>
+
+    <!-- Discord sign-in -->
+    <string name="s3_discord_link_expired">Liên kết đăng nhập đó đã hết hạn. Hãy thử đăng nhập lại.</string>
+    <string name="s3_discord_access_denied">Bạn đã từ chối trên trang Discord, nên Mochy chưa được kết nối.</string>
+    <string name="s3_discord_sign_in_blocked">Discord không cho phép đăng nhập. Hãy thử lại.</string>
+    <string name="s3_discord_sign_in_failed">Không thể hoàn tất đăng nhập Discord. Hãy kiểm tra kết nối và thử lại.</string>
+
+    <!-- Music recognition -->
+    <string name="s3_recognition_mic_permission">Chưa được cấp quyền micro</string>
+    <string name="s3_recognition_resample_failed">Không thể lấy mẫu lại âm thanh: %1$s</string>
+    <string name="s3_recognition_fingerprint_failed">Không thể tạo dấu vân tay âm thanh: %1$s</string>
+    <string name="s3_unknown_error">Lỗi không xác định</string>
+    <string name="s3_recognition_no_match">Không tìm thấy kết quả. Hãy thử lại với âm thanh rõ hơn.</string>
+    <string name="s3_recognition_failed">Nhận diện thất bại</string>
+    <string name="s3_recognition_mic_unavailable">Micro không khả dụng</string>
+
+    <!-- Updater -->
+    <string name="s3_update_signature_failed">Xác minh chữ ký bản cập nhật thất bại</string>
+    <string name="s3_update_file_too_big">Tệp cập nhật vượt quá kích thước tối đa cho phép</string>
+    <string name="s3_update_file_exceeded_max">Tệp cập nhật đã vượt quá kích thước tối đa cho phép</string>
+    <string name="s3_update_zip_extract_failed">Không thể giải nén tệp zip</string>
+    <string name="s3_update_apk_not_in_zip">Không tìm thấy APK trong tệp zip</string>
+    <string name="s3_update_apk_too_big">APK cập nhật vượt quá kích thước tối đa cho phép</string>
+    <string name="s3_update_apk_exceeded_max">APK cập nhật đã vượt quá kích thước tối đa cho phép</string>
+    <string name="s3_update_apk_signature_failed">Xác minh chữ ký APK cập nhật thất bại</string>
+    <string name="s3_update_no_apk_attached">Bản phát hành này không có APK đính kèm</string>
+    <string name="s3_update_new_features">Tính năng mới và sửa lỗi</string>
+    <string name="s3_update_nightly_description">Bản dựng nightly mới nhất từ nhánh main.</string>
+
+    <!-- Lyrics translation services -->
+    <string name="s3_translate_input_empty">Văn bản đầu vào trống</string>
+    <string name="s3_translate_failed_reason">Dịch thất bại: %1$s</string>
+    <string name="s3_translate_max_retries">Vượt quá số lần thử lại tối đa</string>
+    <string name="s3_translate_https_required">Địa chỉ API phải dùng HTTPS (http thường chỉ dùng được cho máy tính hoặc mạng gia đình của bạn)</string>
+    <string name="s3_translate_parsing_failed">Phân tích dữ liệu thất bại</string>
+    <string name="s3_translate_failed">Dịch thất bại</string>
+    <string name="s3_translate_no_received">Không nhận được bản dịch</string>
+    <string name="s3_translate_parse_failed">Không thể phân tích bản dịch</string>
+
+    <!-- Profile and categories -->
+    <string name="s3_profile_all_time">TẤT CẢ THỜI GIAN</string>
+    <string name="s3_profile_this_month">THÁNG NÀY</string>
+    <string name="s3_profile_this_week">TUẦN NÀY</string>
+    <string name="s3_categories_title">Danh mục %1$s</string>
+
+    <!-- Module test diagnostics -->
+    <string name="s3_module_step_error">Lỗi</string>
+    <string name="s3_module_step_license">Giấy phép</string>
+    <string name="s3_module_step_play">Phát</string>
+    <string name="s3_module_step_lyrics">Lời bài hát</string>
+    <string name="s3_module_step_info">Thông tin bài hát</string>
+    <string name="s3_module_test_license_asking">Đang xin giấy phép trên điện thoại này…</string>
+    <string name="s3_module_test_license_ok">Đã cấp phép trên điện thoại này (Widevine %1$s, %2$d khóa)</string>
+    <string name="s3_module_test_play_decoding">Đang giải mã phần đầu bài hát, tắt tiếng…</string>
+    <string name="s3_module_test_play_decoded">Đã giải mã %1$d giây tại đây (%2$s)</string>
+    <string name="s3_module_test_blocked_url">Đã chặn URL luồng không an toàn</string>
+    <string name="s3_module_test_play_timeout">Không phát sau 20 giây</string>
+    <string name="s3_module_test_lyrics_asking">Đang hỏi %1$s lời bài hát…</string>
+    <string name="s3_module_test_no_lyrics">Không có lời bài hát cho “%1$s”</string>
+    <string name="s3_module_test_lyrics_lines">%1$d dòng %2$s · “%3$s”</string>
+    <string name="s3_module_test_timed">có mốc thời gian</string>
+    <string name="s3_module_test_plain">thường</string>
+    <string name="s3_module_test_info_asking">Đang hỏi %1$s thông tin bài hát…</string>
+    <string name="s3_module_test_no_info">Không có thông tin về “%1$s”</string>
+    <string name="s3_module_test_written_by">sáng tác bởi %1$s</string>
+    <string name="s3_module_test_says_about">có mô tả nội dung</string>
+    <string name="s3_module_test_empty_answer">Câu trả lời không có nội dung</string>
+    <string name="s3_navidrome_pack_missing">Chưa cài gói Navidrome.</string>
+    <string name="s3_navidrome_unreachable">Không thể kết nối máy chủ Navidrome.</string>
+
+    <!-- Misc UI -->
+    <string name="s3_state_on">BẬT</string>
+    <string name="s3_receipt_total">TỔNG CỘNG</string>
+    <string name="s3_receipt_minutes_total">%1$s PHÚT · %2$s</string>
+    <string name="s3_audiolab_title_first">Âm thanh</string>
+    <string name="s3_audiolab_title_second">Lab</string>
+    <string name="s3_provider_sign_in">ĐĂNG NHẬP</string>
+    <string name="s3_provider_off">TẮT</string>
+    <string name="s3_local_import_song_fallback">Bài hát</string>
+    <string name="s3_local_module_added_from_file">Thêm từ tệp</string>
+    <string name="s3_web_module_added_from">Thêm từ %1$s</string>
+    <string name="s3_imported_playlist_fallback">Danh sách phát đã nhập</string>
+
+    <!-- Crossmix styles and status line -->
+    <string name="s3_crossmix_style_silk_blend">Pha lụa</string>
+    <string name="s3_crossmix_style_bass_swap">Đổi bass</string>
+    <string name="s3_crossmix_style_filter_sweep">Quét bộ lọc</string>
+    <string name="s3_crossmix_style_high_pass_lift">Nâng lọc thông cao</string>
+    <string name="s3_crossmix_style_echo_out">Vang dần ra</string>
+    <string name="s3_crossmix_style_dub_throw">Ném dub</string>
+    <string name="s3_crossmix_style_reverb_wash">Pha reverb</string>
+    <string name="s3_crossmix_style_backspin">Quay ngược</string>
+    <string name="s3_crossmix_style_rewind_wash">Pha tua ngược</string>
+    <string name="s3_crossmix_style_tape_stop">Dừng băng</string>
+    <string name="s3_crossmix_style_power_down">Giảm tốc tắt dần</string>
+    <string name="s3_crossmix_style_loop_roll">Cuộn vòng lặp</string>
+    <string name="s3_crossmix_style_stutter_gate">Cổng stutter</string>
+    <string name="s3_crossmix_style_riser_build">Riser dâng cao</string>
+    <string name="s3_crossmix_style_downlifter">Downlifter</string>
+    <string name="s3_crossmix_style_phaser_glide">Phaser trượt</string>
+    <string name="s3_crossmix_style_lofi_melt">Tan chảy lo-fi</string>
+    <string name="s3_crossmix_style_spatial_orbit">Quỹ đạo không gian</string>
+    <string name="s3_crossmix_style_doppler_pass">Hiệu ứng Doppler</string>
+    <string name="s3_crossmix_style_vocal_handoff">Chuyển giọng hát</string>
+    <string name="s3_crossmix_style_drop_cut">Cắt drop</string>
+    <string name="s3_crossmix_style_gate_fade">Mờ dần theo cổng</string>
+    <string name="s3_crossmix_style_harmonic_glide">Trượt hòa âm</string>
+    <string name="s3_crossmix_style_breakdown_bridge">Cầu nối breakdown</string>
+    <string name="s3_crossmix_style_thunder_drop">Drop sấm</string>
+    <string name="s3_crossmix_style_far_away">Mờ dần xa</string>
+    <string name="s3_crossmix_style_dampen">Giảm âm</string>
+    <string name="s3_crossmix_nothing_queued">Không còn bài nào sau bài này trong hàng đợi</string>
+    <string name="s3_crossmix_too_short">Bài hát này quá ngắn để trộn</string>
+    <string name="s3_crossmix_preparing_mixit">Đang chuẩn bị chuyển cảnh Mix It…</string>
+    <string name="s3_crossmix_listening">Đang nghe bài này và bài kế tiếp…</string>
+    <string name="s3_crossmix_continuous_album">Album liên tục: phát thẳng qua</string>
+    <string name="s3_crossmix_too_close">Quá gần điểm chuyển cảnh để trộn bài này</string>
+    <string name="s3_crossmix_bringing_tempo">Đang đưa bài này lên tốc độ của bài kế tiếp…</string>
+    <string name="s3_crossmix_matching_tempo">Đang khớp bài này với tốc độ của bài kế tiếp…</string>
+    <string name="s3_crossmix_kept_own_speed">Điện thoại này giữ bài hát ở tốc độ gốc: từ giờ trộn không đổi tốc độ</string>
+    <string name="s3_crossmix_getting_ready">Đang chuẩn bị bài kế tiếp cho %1$s…</string>
+    <string name="s3_crossmix_out_audio_cant_mix">Âm thanh bài này (%1$s) không trộn được: phát thẳng qua</string>
+    <string name="s3_crossmix_no_renderer">không có bộ kết xuất</string>
+    <string name="s3_crossmix_cant_open_next">Không thể mở trình phát cho bài kế tiếp: phát thẳng qua</string>
+    <string name="s3_crossmix_next_failed">Không tải được bài kế tiếp: phát thẳng qua</string>
+    <string name="s3_crossmix_next_audio_late">Âm thanh bài kế tiếp không bắt đầu kịp lúc: phát thẳng qua</string>
+    <string name="s3_crossmix_next_late">Bài kế tiếp không tải kịp: phát thẳng qua</string>
+    <string name="s3_crossmix_in_audio_cant_mix">Âm thanh bài kế tiếp (%1$s) không trộn được: phát thẳng qua</string>
+    <string name="s3_crossmix_next_speed_failed">Bài kế tiếp không bắt đầu ở tốc độ cần thiết: phát thẳng qua</string>
+    <string name="s3_crossmix_kept_next_speed">Điện thoại này giữ bài kế tiếp ở tốc độ %1$sx thay vì %2$sx: từ giờ trộn không đổi tốc độ</string>
+    <string name="s3_crossmix_mixing">Đang trộn · %1$s</string>
+    <string name="s3_crossmix_mixed">Đã trộn với %1$s</string>
+    <string name="s3_crossmix_stopped_early">Đã dừng trộn sớm (%1$s)</string>
+    <string name="s3_crossmix_reason_item_changed">bài hát đã đổi</string>
+    <string name="s3_crossmix_reason_service_released">dịch vụ đã dừng</string>
+    <string name="s3_crossmix_plan_at">%1$s lúc %2$s</string>
+    <string name="s3_crossmix_plan_mixit">Mix It</string>
+    <string name="s3_crossmix_plan_your_pick">lựa chọn của bạn</string>
+    <string name="s3_crossmix_plan_beat_matched">khớp nhịp</string>
+    <string name="s3_crossmix_plan_voices_apart">tách giọng</string>
+    <string name="s3_crossmix_plan_landing">chạm %1$s của bài kế tiếp</string>
+    <string name="s3_crossmix_blocker_room_guest">Đang theo chủ phòng Listen 2gather</string>
+    <string name="s3_crossmix_blocker_crossfade">Một bản crossfade thường đang chạy</string>
+    <string name="s3_crossmix_blocker_repeat">Lặp một bài khiến bài hát phát thẳng hết</string>
+    <string name="s3_crossmix_blocker_cast">Đang truyền phát: Crossmix đợi bạn quay lại</string>
+    <string name="s3_crossmix_blocker_sleep">Hẹn giờ ngủ sẽ dừng sau bài này</string>
+    <string name="s3_crossmix_blocker_fallback_auto">Cặp chưa cấu hình sẽ dùng Auto Crossfade</string>
+    <string name="s3_crossmix_blocker_fallback_off">Cặp chưa cấu hình không có chuyển cảnh</string>
+    <string name="s3_crossmix_blocker_crossfade_off">Crossfade đang tắt</string>
+    <string name="s3_crossmix_blocker_mode">Crossfade đang đặt thành %1$s, không phải Crossmix</string>
+
+    <!-- Import fallback names and misc importer -->
+    <string name="s3_kind_playlist">playlist</string>
+    <string name="s3_kind_album">album</string>
+    <string name="s3_kind_track">bài hát</string>
+    <string name="s3_kind_song">bài hát</string>
+    <string name="s3_kind_named">%2$s %1$s</string>
+    <string name="s3_untitled_playlist">Danh sách phát chưa đặt tên</string>
+    <string name="s3_history_played_in_mochy">Đã phát trong Mochy</string>
+
+    <!-- Web module test and status -->
+    <string name="s3_web_account_answers">%1$s · %2$s phản hồi</string>
+    <string name="s3_web_doesnt_play">%1$s không phát bài hát</string>
+    <string name="s3_web_not_on">Không có trên %1$s</string>
+    <string name="s3_web_step_find">Tìm bài hát</string>
+    <string name="s3_web_searching">Đang tìm trên %1$s…</string>
+    <string name="s3_web_no_match">Không có bản thu nào khớp trên %1$s</string>
+    <string name="s3_web_no_stream">Không có luồng phát được</string>
+    <string name="s3_web_didnt_answer">%1$s không phản hồi</string>
+    <string name="s3_web_stream_fallback">Luồng</string>
+    <string name="s3_web_step_stream">Luồng</string>
+    <string name="s3_sign_in_blocked">Đã chặn trang đăng nhập không an toàn.</string>
+    <string name="s3_pack_read_failed">Không thể đọc tệp hoặc tệp vượt quá giới hạn kích thước</string>
+    <string name="s3_pack_no_providers">Gói không khai báo nhà cung cấp nào</string>
+    <string name="s3_pack_no_code_payload">Gói không khai báo mã đã biên dịch nào</string>
+    <string name="s3_pack_signer_required">APK nhà cung cấp cộng đồng cần một chứng chỉ ký đã xác minh</string>
+    <string name="s3_pack_needs_android8">Gói cộng đồng cần Android 8 trở lên</string>
+    <string name="s3_pack_no_native">Gói cộng đồng không thể mang thư viện native, chỉ gói do Mochy ký mới được</string>
+    <string name="s3_pack_no_code">Gói không chứa mã nào</string>
+    <string name="s3_pack_needs_android81">Gói này cần Android 8.1 trở lên</string>
+
+    <!-- Script security scan details -->
+    <string name="s3_scan_file_limit">tệp vượt quá giới hạn 25 MB</string>
+    <string name="s3_scan_local_host">trỏ tới localhost, mạng nội bộ hoặc máy chủ bị chặn</string>
+    <string name="s3_scan_plain_http">dùng http:// không mã hóa</string>
+    <string name="s3_scan_secret">chứa thông tin bí mật của Mochy</string>
+    <string name="s3_scan_zip_entries">tệp zip có quá nhiều mục</string>
+    <string name="s3_scan_zip_traversal">đường dẫn thoát ra ngoài thư mục trong zip</string>
+    <string name="s3_scan_zip_huge_entry">một mục trong zip lớn bất thường</string>
+    <string name="s3_scan_zip_corrupt">tệp zip bị hỏng</string>
+    <string name="s3_scan_obfuscated">chuỗi bị làm rối mạnh</string>
+    <string name="s3_scan_plain_urls">kết nối tới URL http:// thường</string>
+    <string name="s3_scan_rule_yt_cookies">tham chiếu cookie đăng nhập YouTube</string>
+    <string name="s3_scan_rule_secret_vault">nhắm tới kho bí mật của Mochy</string>
+    <string name="s3_scan_rule_saved_tokens">nhắm tới mật khẩu/token tài khoản đã lưu</string>
+    <string name="s3_scan_rule_private_files">dò tệp riêng tư của ứng dụng</string>
+    <string name="s3_scan_rule_store_api">nhắm tới API cửa hàng module của Mochy</string>
+    <string name="s3_scan_rule_local_uri">dùng URI file:// hoặc content:// cục bộ</string>
+    <string name="s3_scan_rule_local_meta">dò localhost hoặc metadata cục bộ</string>
+    <string name="s3_scan_rule_jvm">cố chạm vào nội bộ Android/JVM</string>
+    <string name="s3_scan_rule_eval">chạy eval() động</string>
+    <string name="s3_scan_rule_function">dựng mã động bằng Function()</string>
+
+    <!-- Module skin problems -->
+    <string name="s3_skin_shader_missing">shader %1$s của nó không có trong module, hoặc lớn hơn %2$d KB</string>
+    <string name="s3_skin_shader_file_missing">tệp shader %1$s của nó không có trong module</string>
+    <string name="s3_skin_shader_too_big">shader của nó lớn hơn %1$d KB</string>
+    <string name="s3_skin_shader_no_main">shader không có điểm vào main(float2)</string>
+    <string name="s3_web_offline">ngoại tuyến</string>
+</resources>

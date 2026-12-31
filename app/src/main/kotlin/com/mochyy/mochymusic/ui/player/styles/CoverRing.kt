@@ -149,7 +149,7 @@ fun CoverRing(
     val bars = remember { BarLevels() }
     val frame = remember { mutableLongStateOf(0L) }
     val playing = connection?.isPlaying?.collectAsState()?.value == true
-    LaunchedEffect(visualizer, live, playing, connection, showing) {
+    LaunchedEffect(visualizer, live, playing, connection, showing, position) {
         if (!visualizer || !live || connection == null) {
             bars.clear()
             frame.longValue++
@@ -165,11 +165,14 @@ fun CoverRing(
             var last = 0L
             while (true) {
                 val now = withFrameNanos { it }
+                // Audio spectrum snapshots are slower than the display. Leave the
+                // high refresh frames to the lyrics and the seek indicator.
+                if (now - last < 30_000_000L) continue
                 val dt = if (last == 0L) 0.016f else ((now - last) / 1e9f).coerceIn(0.001f, 0.1f)
                 last = now
                 val spectrum = connection.service.spectrumOf(connection.player)
                 val heard = playing && spectrum != null &&
-                    spectrum.read(connection.player.currentPosition, bars.target(bars.count))
+                    spectrum.read(position.positionMs(), bars.target(bars.count))
                 if (!heard) bars.silence()
                 bars.ease(dt)
                 frame.longValue = now
@@ -246,6 +249,7 @@ fun CoverRing(
                 // the frame's one position, shared with everything else the style draws
                 val at = when {
                     state.scrubMs >= 0L -> state.scrubMs
+                    live && visualizer && e == 0f -> connection?.uiState?.progressState?.value?.position ?: 0L
                     live -> position.positionMs()
                     else -> (duration * 0.38f).toLong()
                 }

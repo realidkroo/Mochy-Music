@@ -25,6 +25,9 @@ class MixerAudioProcessor(private val store: MixerStore) : AudioProcessor {
     private var frameCopy: ByteBuffer = EMPTY_BUFFER
     private var inputEnded = false
 
+    /** the playing song's source skips the mixer, set on the playback thread by the chain */
+    internal var routeBypassed = false
+
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount !in 1..MaxChannels) {
             pendingFormat = AudioProcessor.AudioFormat.NOT_SET
@@ -38,7 +41,7 @@ class MixerAudioProcessor(private val store: MixerStore) : AudioProcessor {
 
     // lets the shared audio chain skip a direct buffer copy while the mixer is switched off
     fun canBypass(): Boolean {
-        if (store.active) return false
+        if (store.active && !routeBypassed) return false
         if (handle != 0L) release()
         return true
     }

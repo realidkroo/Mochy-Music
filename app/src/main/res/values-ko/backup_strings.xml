@@ -32,23 +32,23 @@
     <string name="backup_keep">클라우드에 남길 개수</string>
     <string name="backup_keep_note">백업할 때마다 이 폰의 오래된 백업을 지워서 이 개수만 남겨요. 다른 폰의 백업은 건드리지 않아요.</string>
     <plurals name="backup_every_minutes">
-        <item quantity="one">Every minute</item>
+        <item quantity="one">%d분마다</item>
         <item quantity="other">%d분마다</item>
     </plurals>
     <plurals name="backup_every_hours">
-        <item quantity="one">Every hour</item>
+        <item quantity="one">%d시간마다</item>
         <item quantity="other">%d시간마다</item>
     </plurals>
     <plurals name="backup_every_days">
-        <item quantity="one">Every day</item>
+        <item quantity="one">%d일마다</item>
         <item quantity="other">%d일마다</item>
     </plurals>
     <plurals name="backup_every_weeks">
-        <item quantity="one">Every week</item>
+        <item quantity="one">%d주마다</item>
         <item quantity="other">%d주마다</item>
     </plurals>
     <plurals name="backup_keep_count">
-        <item quantity="one">%d backup</item>
+        <item quantity="one">백업 %d개</item>
         <item quantity="other">백업 %d개</item>
     </plurals>
     <string name="backup_restore_body">하나를 고르세요. 보관함, 통계, 설정이 그 백업의 내용으로 바뀌고 Mochy가 다시 시작돼요. 다운로드한 노래는 그대로예요.</string>

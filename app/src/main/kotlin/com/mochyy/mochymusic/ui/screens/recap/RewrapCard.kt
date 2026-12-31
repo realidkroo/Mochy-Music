@@ -1,4 +1,4 @@
-// the year on one card to share: your avatar, minutes or play count, top 3 songs, top 3 artists with plays, top 3 albums, and the rewrap mark — swipeable between minutes and times
+// the year on one card to share: your avatar, minutes or play count, top 3 songs, top 3 artists with plays, top 3 albums, and the rewrap mark - swipeable between minutes and times
 
 package com.mochyy.mochymusic.ui.screens.recap
 

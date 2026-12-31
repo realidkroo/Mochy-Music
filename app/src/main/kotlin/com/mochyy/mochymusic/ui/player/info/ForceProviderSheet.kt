@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.player.info
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,6 +51,7 @@ import com.mochyy.mochymusic.module.StreamOption
 import com.mochyy.mochymusic.modules.SourceModules
 import com.mochyy.mochymusic.playback.ProviderSwitch
 import com.mochyy.mochymusic.playback.ProviderSwitchState
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.menu.LocalMenuSheetClose
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.player.menu.MenuSheetSurface
@@ -110,6 +110,11 @@ fun ForceProviderSheet(currentProviderId: String?, onDismiss: () -> Unit) {
                 )
                 Spacer(Modifier.height(16.dp))
                 SwitchStatus(state, nameOf = modules::nameOf)
+                if (state is ProviderSwitchState.Working) {
+                    androidx.compose.material3.TextButton(onClick = service.providerSwitch::cancel) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                }
                 providers.forEach { id ->
                     val module = modules.module(id)
                     val choice = module?.choices?.firstOrNull { it.id.contains("quality", ignoreCase = true) }
@@ -118,7 +123,7 @@ fun ForceProviderSheet(currentProviderId: String?, onDismiss: () -> Unit) {
                         providerId = id,
                         name = modules.nameOf(id),
                         isCurrent = id == currentProviderId,
-                        busy = state is ProviderSwitchState.Working,
+                        busy = (state as? ProviderSwitchState.Working)?.providerId == id,
                         options = when {
                             choice != null -> choice.options
                             id == SourceModules.YouTubeId -> YouTubeQualities.map { StreamOption(it.name, stringResource(qualityLabelRes(it)), "") }

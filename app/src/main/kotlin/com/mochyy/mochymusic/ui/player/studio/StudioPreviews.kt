@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +26,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -54,6 +56,7 @@ import com.mochyy.mochymusic.ui.player.SongInfoRow
 import com.mochyy.mochymusic.ui.player.customize.DiscCoverStack
 import com.mochyy.mochymusic.ui.player.customize.PlayerBackgroundPreview
 import com.mochyy.mochymusic.ui.player.customize.coverArtBox
+import com.mochyy.mochymusic.ui.player.customize.coverCard
 import com.mochyy.mochymusic.ui.player.customize.isDisc
 import com.mochyy.mochymusic.ui.player.models.TrackInfo
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -62,7 +65,14 @@ import com.mochyy.mochymusic.utils.rememberEnumPreference
 import com.mochyy.mochymusic.ui.utils.stableStatusBars
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
+import com.mochyy.mochymusic.constants.FullCoverMode
+import com.mochyy.mochymusic.constants.FullCoverModeKey
+import com.mochyy.mochymusic.constants.PlayerCoverDropKey
 import com.mochyy.mochymusic.constants.ShowPlayerBottomCardKey
+import com.mochyy.mochymusic.ui.player.CanvasArtworkPlaybackCache
+import com.mochyy.mochymusic.ui.player.DroppedPicture
+import com.mochyy.mochymusic.ui.player.customize.coverDropMax
+import com.mochyy.mochymusic.ui.player.rememberReflectionPicture
 import com.mochyy.mochymusic.ui.player.ControlsDrawShift
 import com.mochyy.mochymusic.ui.player.PlayerDeckHeight
 import com.mochyy.mochymusic.ui.player.PlayerDeckPreview
@@ -91,6 +101,8 @@ internal fun CoverArt(
     modifier: Modifier = Modifier,
     // the edge-to-edge cover fading its own bottom out, as the player does with blur off
     fadeBottom: Boolean = false,
+    // how far the edge to edge cover's top is pulled down, px
+    drop: ((Float) -> Float)? = null,
 ) {
     if (style.isDisc) {
         DiscCoverStack(
@@ -105,17 +117,17 @@ internal fun CoverArt(
         return
     }
     val url = trackInfo.thumbnailUrl ?: return
-    AsyncImage(
-        model = ImageRequest.Builder(LocalContext.current)
-            .data(url.resize(512, 512))
-            .build(),
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = modifier
-            .fillMaxSize()
-            .then(if (style == PlayerCoverStyle.SQUARED) Modifier.clip(RoundedCornerShape(22.dp)) else Modifier)
-            .then(if (fadeBottom) Modifier.bottomEdgeFade() else Modifier),
-    )
+    val context = LocalContext.current
+    val request = remember(context, url) { ImageRequest.Builder(context).data(url.resize(512, 512)).build() }
+    val shown = modifier
+        .fillMaxSize()
+        .then(if (style == PlayerCoverStyle.SQUARED) Modifier.clip(RoundedCornerShape(22.dp)) else Modifier)
+        .then(if (fadeBottom) Modifier.bottomEdgeFade() else Modifier)
+    if (drop != null && style == PlayerCoverStyle.EDGE_TO_EDGE) {
+        DroppedPicture(model = request, drop = drop, soft = rememberReflectionPicture(url), modifier = shown)
+        return
+    }
+    AsyncImage(model = request, contentDescription = null, contentScale = ContentScale.Crop, modifier = shown)
 }
 
 // how much of the cover, from its bottom up, fades out without blur: the player's own share
@@ -152,7 +164,12 @@ internal fun FlagshipPreview(
     val transport by connection.uiState.transportState.collectAsState()
     val queue by connection.uiState.queueState.collectAsState()
     val flagshipCover by rememberEnumPreference(PlayerCoverStyleKey, DefaultPlayerCoverStyle)
-    val coverStyle = if (turntable) PlayerCoverStyle.TURNTABLE else flagshipCover
+    val fullCoverMode by rememberEnumPreference(FullCoverModeKey, FullCoverMode.ALWAYS_FULL)
+    // an adaptive full cover is a square until its song turns out to have a moving one
+    val isCard = flagshipCover == PlayerCoverStyle.EDGE_TO_EDGE && fullCoverMode == FullCoverMode.ADAPTIVE &&
+        CanvasArtworkPlaybackCache.get(track.mediaId)?.preferredAnimationUrl == null
+    val coverStyle = if (turntable) PlayerCoverStyle.TURNTABLE else if (isCard) PlayerCoverStyle.SQUARED else flagshipCover
+    val (coverDrop) = rememberPreference(PlayerCoverDropKey, 0f)
     val backgroundStyle by rememberEnumPreference(
         if (flagship) FlagshipBackgroundStyleKey else PlayerBackgroundStyleKey,
         if (flagship) PlayerBackgroundStyle.AMBIENT else PlayerBackgroundStyle.COVER_GRADIENT,
@@ -185,13 +202,22 @@ internal fun FlagshipPreview(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        val box = coverArtBox(coverStyle, maxWidth, maxHeight, statusTop)
+        val box = if (isCard && !turntable) coverCard(maxWidth, maxHeight, statusTop) else coverArtBox(coverStyle, maxWidth, maxHeight, statusTop)
+        val density = LocalDensity.current
+        val pulled: (Float) -> Float = { width -> with(density) { minOf(coverDrop.dp.toPx(), coverDropMax(width, box.height.toPx())) } }
         Box(
             modifier = Modifier
                 .offset(box.x, box.y)
                 .size(box.width, box.height),
         ) {
-            CoverArt(coverStyle, track, transport.isPlaying, queue.currentIndex, fadeBottom = edgeToEdge)
+            CoverArt(
+                style = coverStyle,
+                trackInfo = track,
+                isPlaying = transport.isPlaying,
+                queueIndex = queue.currentIndex,
+                fadeBottom = edgeToEdge,
+                drop = if (coverDrop > 0f) pulled else null,
+            )
         }
         if (flagship && edgeToEdge) {
             // the design's dark shade under the controls, as the live flagship lays it over its frost
@@ -227,7 +253,7 @@ internal fun FlagshipPreview(
                     .padding(bottom = belowControls + TurntableControlsLift),
             )
         } else {
-            val drawShift = if (edgeToEdge) ControlsDrawShift else 0.dp
+            val drawShift = if (edgeToEdge || isCard) ControlsDrawShift else 0.dp
             val transportGap = (maxHeight * 0.19f - 37.dp - belowControls + TransportGapAboveRow + drawShift) / 2f
             val transportSpacer = (transportGap - SeekBarLift - drawShift).coerceAtLeast(0.dp)
             val buttonsLift = (transportSpacer + SeekBarLift + drawShift - transportGap.coerceAtLeast(0.dp)) / 2f

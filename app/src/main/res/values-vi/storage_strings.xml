@@ -90,4 +90,18 @@
     <string name="storage_import_title">Thay thế thư viện của bạn?</string>
     <string name="storage_import_message">Mọi thứ hiện có trong Mochy sẽ được thay bằng nội dung trong bản xuất, gồm thư viện, lịch sử, bài hát đã tải xuống và cài đặt. Thông tin đăng nhập của bạn giữ nguyên. Mochy khởi động lại một lần để hoàn tất.</string>
     <string name="storage_import_action">Chọn tệp .zip</string>
+    <string name="storage_legend_mochy">Mochy</string>
+    <string name="storage_legend_local_covers">Ảnh bìa bài hát trên máy</string>
+    <string name="storage_cache_mb">%1$d MB</string>
+    <string name="storage_cache_gb">%1$d GB</string>
+    <string name="storage_clear_local_covers">Xóa ảnh bìa bài hát trên máy</string>
+    <string name="storage_local_covers_detail">%1$s ảnh đã lưu từ các tệp nhạc của bạn</string>
+    <string name="storage_clear_local_covers_title">Xóa ảnh bìa bài hát trên máy?</string>
+    <string name="storage_clear_local_covers_message">Các ảnh Mochy đã lưu từ tệp nhạc của bạn sẽ bị xóa. Bài hát và tệp gốc của bạn không bị đụng tới. Ảnh của bài hát sẽ quay lại khi bạn phát nó, và Thư viện → Trên máy &amp; đã tải xuống → Quét lại sẽ mang lại tất cả.</string>
+    <string name="storage_clear_local_covers_action">Xóa ảnh bìa</string>
+    <string name="storage_export_destination">Nơi xuất</string>
+    <string name="storage_export_to_card">Xuất sang %1$s</string>
+    <string name="storage_export_card_detail">Lưu vào mochy-preserve trên thẻ nhớ của bạn</string>
+    <string name="storage_export_pick_folder">Thư mục khác</string>
+    <string name="storage_export_pick_folder_detail">Chọn bất kỳ thư mục nào trên điện thoại này hoặc thẻ nhớ</string>
 </resources>

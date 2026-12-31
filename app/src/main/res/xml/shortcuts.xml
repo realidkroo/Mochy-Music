@@ -20,4 +20,14 @@
             android:targetClass="com.mochyy.mochymusic.MainActivity"
             android:targetPackage="com.mochy.mochymusic" />
     </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/shortcut_chylog"
+        android:shortcutId="chylog"
+        android:shortcutShortLabel="@string/chylog_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.mochyy.mochymusic.ui.screens.chylog.ChyLogsActivity"
+            android:targetPackage="com.mochy.mochymusic" />
+    </shortcut>
 </shortcuts>

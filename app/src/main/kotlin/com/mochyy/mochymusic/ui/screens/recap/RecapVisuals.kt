@@ -64,6 +64,7 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
+import com.mochyy.mochymusic.ui.component.loopPaint
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.CancellationException
@@ -352,14 +353,15 @@ internal fun Modifier.giantText(
     time: RecapTime,
     measurer: TextMeasurer,
     centerY: (DrawScope.() -> Float)? = null,
-): Modifier = drawWithCache {
+): Modifier = loopPaint {
     val painter = GiantPainter(measurer, this)
     val look = GiantLook(state.half)
-    onDrawBehind {
+    val paint: DrawScope.() -> Unit = {
         look.plane(state.rotation.value, state.centerX.value, state.offsetY.value, state.scale.value, state.alpha.value)
         state.rows.forEachIndexed { i, row -> look.row(i - state.half, row.word, row.fill.value, row.side) }
         painter.draw(this, look, time.seconds, state.color(), centerY?.invoke(this) ?: (size.height / 2f))
     }
+    paint
 }
 
 // palette from a picture

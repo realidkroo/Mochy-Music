@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="customise_font">Phông chữ</string>
+    <string name="customise_font_open_customizer">Mở tùy chỉnh phông chữ</string>
+    <string name="customise_font_default">Mặc định</string>
+    <string name="customise_font_system">Hệ thống</string>
+    <string name="customise_font_custom">Tùy chỉnh</string>
+    <string name="customise_font_sample">Đang phát · ABC 123</string>
+    <string name="customise_font_import">Nhập phông chữ</string>
+    <string name="customise_font_replace">Đổi</string>
+    <string name="customise_font_remove">Xóa</string>
+    <string name="customise_font_file_help">Chọn tệp .ttf hoặc .otf tối đa 32 MB.</string>
+    <string name="customise_font_missing">Phông chữ đã nhập không khả dụng trên thiết bị này. Hãy nhập phông chữ để dùng lại.</string>
+    <string name="customise_font_invalid">Tệp này không phải phông chữ được hỗ trợ. Hãy chọn tệp .ttf hoặc .otf.</string>
+    <string name="customise_font_too_large">Phông chữ vượt quá giới hạn 32 MB.</string>
+    <string name="customise_font_storage_error">Không mở được trình chọn tệp hoặc lưu cài đặt phông chữ.</string>
+
+    <string name="customise_font_role_heading">Tiêu đề</string>
+    <string name="customise_font_role_subheading">Tiêu đề phụ</string>
+    <string name="customise_font_role_global">Tổng thể</string>
+    <string name="customise_font_follow_global">Giống Tổng thể</string>
+    <string name="customise_font_following_value">%1$s · Tổng thể</string>
+    <string name="customise_font_picker_title">Phông chữ %1$s</string>
+    <string name="customise_font_reset_role">Đặt lại phông chữ %1$s</string>
+    <string name="customise_font_style_bold">Đậm</string>
+    <string name="customise_font_style_italic">Nghiêng</string>
+    <string name="customise_font_style_light">Mảnh</string>
+    <string name="customise_font_kind_builtin">Tích hợp sẵn</string>
+    <string name="customise_font_kind_variable">Biến thiên</string>
+    <string name="customise_font_kind_custom">Tùy chỉnh</string>
+    <string name="customise_font_single_style">Chỉ kiểu thường</string>
+    <string name="customise_font_meta_pair">%1$s · %2$s</string>
+    <string name="customise_font_summary_custom">%1$s · vai trò tùy chỉnh</string>
+    <string name="customise_font_preview_heading">Xin chào</string>
+    <string name="customise_font_preview_subheading">Phát gần đây</string>
+    <string name="customise_font_preview_track_1">Midnight Echoes</string>
+    <string name="customise_font_preview_artist_1">Mochy Mix</string>
+    <string name="customise_font_preview_track_2">Velvet Horizon</string>
+    <string name="customise_font_preview_artist_2">Night Drive</string>
+    <string name="customise_font_preview_track_3">Soft Static</string>
+    <string name="customise_font_preview_artist_3">Lo-Fi Sessions</string>
+</resources>

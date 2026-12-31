@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- android auto -->
+    <string name="car_tab_home">Trang chính</string>
+    <string name="car_tab_remote">Từ xa</string>
+    <string name="car_tab_recent">Gần đây</string>
+    <string name="car_tab_library">Thư viện</string>
+
+    <string name="car_quick_picks">Chọn nhanh</string>
+    <string name="car_categories">Danh mục</string>
+    <string name="car_home_empty">Hãy phát vài bài hát trên điện thoại và các lựa chọn của bạn sẽ hiện ở đây!</string>
+
+    <string name="car_recent_songs">Bài hát</string>
+    <string name="car_recent_lists">Album và danh sách phát</string>
+    <string name="car_recent_empty">Bài hát bạn phát sẽ hiện ở đây.</string>
+
+    <string name="car_liked">Bài hát đã thích</string>
+    <string name="car_downloaded">Đã tải xuống</string>
+    <string name="car_playlists">Danh sách phát</string>
+    <string name="car_albums">Album</string>
+    <string name="car_artists">Nghệ sĩ</string>
+    <string name="car_list_empty">Chưa có gì ở đây.</string>
+    <string name="car_couldnt_load">Không tải được mục này. Kiểm tra kết nối và thử lại.</string>
+    <string name="car_shuffle">Phát ngẫu nhiên</string>
+
+    <string name="car_lyrics">Lời bài hát</string>
+    <string name="car_lyrics_on_player">Trên trình phát</string>
+    <string name="car_lyrics_none">Không có lời bài hát cho bài này.</string>
+    <string name="car_lyrics_player_on">lời bài hát có thể hiện trên trình phát khi bạn lái xe, này, vẫn đang thử nghiệm!</string>
+    <string name="car_lyrics_player_off">Lời bài hát trên trình phát đang tắt.</string>
+
+    <string name="car_pair_code">Mã ghép đôi</string>
+    <string name="car_pair_status">Trạng thái</string>
+    <string name="car_pair_how">Cách ghép đôi</string>
+    <string name="car_pair_steps">Trên điện thoại kia, mở Mochy và vào Cài đặt › Tích hợp thiết bị › Thêm thiết bị, rồi nhập mã này. Cả hai điện thoại cần cùng mạng Wi-Fi.</string>
+    <string name="car_pair_waiting">Chưa kết nối. Đang chờ điện thoại ghép đôi.</string>
+    <string name="car_pair_connected">Đã kết nối với %1$s</string>
+    <plurals name="car_pair_connected_more">
+        <item quantity="one">Đã kết nối với %1$s và %2$d điện thoại khác</item>
+        <item quantity="other">Đã kết nối với %1$s và %2$d điện thoại khác</item>
+    </plurals>
+    <string name="car_pair_getting_code">Đang chuẩn bị mã…</string>
+</resources>

@@ -17,7 +17,7 @@ object UnverifiedCode {
 
     // its own file, outside the ones a backup carries, so restoring on another phone never turns this on behind anyone's back
     private const val PrefsName = "unverified_code"
-    private const val UntilKey = "allowed_until"
+    private const val UntilKey = "isolated_until"
 
     private val until = MutableStateFlow(0L)
 
@@ -37,18 +37,41 @@ object UnverifiedCode {
 
     fun isAllowed(context: Context): Boolean = allowedUntil(context).value > System.currentTimeMillis()
 
+    fun active(): Boolean = until.value > System.currentTimeMillis()
+
+    @Synchronized fun expire(context: Context, expected: Long) {
+        if (until.value == expected && expected > 0 && expected <= System.currentTimeMillis()) turnOff(context)
+    }
+
     /** turns it on, for a week or until it's turned off by hand */
-    fun allow(context: Context, forAWeek: Boolean) {
+    @Synchronized fun allow(context: Context, forAWeek: Boolean) {
         val end = if (forAWeek) System.currentTimeMillis() + Week else Forever
         prefs(context).edit { putLong(UntilKey, end) }
         allowedUntil(context)
         until.value = end
     }
 
-    fun turnOff(context: Context) {
+    @Synchronized fun turnOff(context: Context) {
         prefs(context).edit { remove(UntilKey) }
         allowedUntil(context)
         until.value = 0L
+    }
+
+    // a restored module list cannot grant itself approval on a new device
+    private fun approval(hash: String, owner: String, manifest: String): String {
+        val data = "$hash:$owner:$manifest".toByteArray()
+        return java.security.MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+    }
+
+    fun approve(context: Context, id: String, hash: String, owner: String, manifest: String) {
+        prefs(context).edit { putString("zip:$id", approval(hash, owner, manifest)) }
+    }
+
+    fun approved(context: Context, id: String, hash: String, owner: String, manifest: String): Boolean =
+        isAllowed(context) && prefs(context).getString("zip:$id", null) == approval(hash, owner, manifest)
+
+    fun forget(context: Context, id: String) {
+        prefs(context).edit { remove("zip:$id") }
     }
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PrefsName, Context.MODE_PRIVATE)

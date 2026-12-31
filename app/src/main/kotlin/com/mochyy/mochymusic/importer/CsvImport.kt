@@ -2,10 +2,17 @@
 
 package com.mochyy.mochymusic.importer
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.utils.youtubeIdOrNull
 
 /** reads playlist csvs from tunemymusic, exportify and mochy's own export, columns are found by header name so order doesn't matter */
-fun parseImportCsv(text: String, fallbackPlaylistName: String = "Imported playlist"): ParsedImport {
+fun parseImportCsv(
+    text: String,
+    fallbackPlaylistName: String? = null,
+): ParsedImport {
+    val fallbackName = fallbackPlaylistName ?: runCatching { App.string(R.string.s3_imported_playlist_fallback) }
+        .getOrDefault("Imported playlist")
     val rows = parseCsvRows(text).filter { row -> row.any { it.isNotBlank() } }
     if (rows.isEmpty()) return ParsedImport(emptyList(), emptyMap())
 
@@ -36,7 +43,7 @@ fun parseImportCsv(text: String, fallbackPlaylistName: String = "Imported playli
         // tunemymusic also lists albums/artists the user follows; only songs are importable
         if (type != null && !isLiked && type != "playlist" && type != "track" && type != "song") continue
 
-        val playlistName = cell(playlistIdx) ?: fallbackPlaylistName
+        val playlistName = cell(playlistIdx) ?: fallbackName
         val title = cell(titleIdx)
         if (title == null) {
             // a playlist row with no track keeps an empty playlist from a mochy export
@@ -45,7 +52,7 @@ fun parseImportCsv(text: String, fallbackPlaylistName: String = "Imported playli
         }
         val videoId = youtubeIdOrNull(cell(videoIdIdx))
         val artist = cell(artistIdx).orEmpty()
-        // without an artist, search is a guess — only keep those rows when the exact id is known
+        // without an artist, search is a guess - only keep those rows when the exact id is known
         if (artist.isEmpty() && videoId == null) continue
 
         val track = ImportedTrack(

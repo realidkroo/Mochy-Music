@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.ui.screens.library
 
+import com.mochyy.mochymusic.ui.component.playlistDrop
+import com.mochyy.mochymusic.ui.component.songRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -332,6 +334,7 @@ fun <T> LibraryCollectionPage(
                     val entry = row.entry
                     val active = entry.songId != null && entry.songId == nowPlaying.value?.id
                     PlaylistTrackRow(
+                        modifier = Modifier.playlistDrop(row.item as? com.mochyy.mochymusic.db.entities.Playlist),
                         thumbnailUrl = entry.thumbnailUrl,
                         title = entry.title,
                         subtitle = entry.subtitle.orEmpty(),
@@ -355,7 +358,9 @@ fun <T> LibraryCollectionPage(
                             round = roundCovers,
                             onClick = { onOpen(item, shown.ordered) },
                             onLongClick = { onMenu(item) },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f)
+                                .playlistDrop(item as? com.mochyy.mochymusic.db.entities.Playlist)
+                                .songRow(entry.songId, entry.title, entry.subtitle, entry.thumbnailUrl, whole = true),
                         )
                     }
                     // the last row's tiles stay the size of a full row's

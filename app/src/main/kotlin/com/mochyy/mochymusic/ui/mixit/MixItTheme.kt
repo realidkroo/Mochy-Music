@@ -2,7 +2,11 @@
 
 package com.mochyy.mochymusic.ui.mixit
 
+import android.content.Context
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.CrossmixMode
 import com.mochyy.mochymusic.mixit.MixItFallbackMode
 import kotlin.math.roundToInt
@@ -44,28 +48,30 @@ internal fun formatMixClock(ms: Long): String {
     return "%d:%02d".format(minutes, seconds)
 }
 
+@Composable
 internal fun formatMixDuration(durationMs: Long, beatMs: Double?): String {
     val sec = durationMs / 1_000.0
     val secLabel = if (kotlin.math.abs(sec - sec.roundToInt()) < 0.12) "${sec.roundToInt()}s" else "%.1fs".format(sec)
     if (beatMs != null && beatMs in 250.0..1_200.0) {
         val beats = (durationMs / beatMs).roundToInt().coerceAtLeast(1)
-        return "$beats beats · $secLabel"
+        return stringResource(R.string.mixit_duration_beats_seconds, beats, secLabel)
     }
     return secLabel
 }
 
 internal fun fallbackDisplayLabel(
+    context: Context,
     fallback: MixItFallbackMode,
     appMode: CrossmixMode,
     manualCrossfadeSeconds: Int,
 ): String = when (fallback) {
-    MixItFallbackMode.CROSSMIX -> "CrossMix"
-    MixItFallbackMode.AUTO_CROSSFADE -> "Auto Crossfade"
-    MixItFallbackMode.OFF -> "No transition"
+    MixItFallbackMode.CROSSMIX -> context.getString(R.string.transition_crossmix)
+    MixItFallbackMode.AUTO_CROSSFADE -> context.getString(R.string.transition_auto)
+    MixItFallbackMode.OFF -> context.getString(R.string.mixit_no_transition)
     MixItFallbackMode.APP_DEFAULT -> when (appMode) {
-        CrossmixMode.CROSSMIX -> "CrossMix"
-        CrossmixMode.AUTO_CROSSFADE -> "Auto Crossfade"
-        CrossmixMode.MANUAL_CROSSFADE -> "Crossfade · ${manualCrossfadeSeconds}s"
-        CrossmixMode.OFF -> "No transition"
+        CrossmixMode.CROSSMIX -> context.getString(R.string.transition_crossmix)
+        CrossmixMode.AUTO_CROSSFADE -> context.getString(R.string.transition_auto)
+        CrossmixMode.MANUAL_CROSSFADE -> context.getString(R.string.mixit_crossfade_seconds, manualCrossfadeSeconds)
+        CrossmixMode.OFF -> context.getString(R.string.mixit_no_transition)
     }
 }

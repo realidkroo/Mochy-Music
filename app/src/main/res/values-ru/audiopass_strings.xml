@@ -67,7 +67,7 @@
     <string name="audiopass_passthrough">Прямой вывод (bit-perfect)</string>
     <string name="audiopass_modes">Режимы</string>
     <string name="audiopass_mode_native">Нативный</string>
-    <string name="audiopass_mode_native_desc">Mochy сам декодирует FLAC с помощью libFLAC и передаёт каждую песню на ЦАП с её родной частотой — лучшим способом, доступным вашему телефону. Собственный фильтр Mochy преобразует частоту только тогда, когда ЦАП её не принимает.</string>
+    <string name="audiopass_mode_native_desc">Mochy сам декодирует FLAC с помощью libFLAC и передаёт каждую песню на ЦАП с её родной частотой - лучшим способом, доступным вашему телефону. Собственный фильтр Mochy преобразует частоту только тогда, когда ЦАП её не принимает.</string>
     <string name="audiopass_mode_song_rate">Частота трека</string>
     <string name="audiopass_mode_song_rate_desc">Android переключает ЦАП на частоту каждой композиции. Эффекты продолжают работать.</string>
     <string name="audiopass_mode_bit_perfect">Bit-perfect</string>
@@ -102,12 +102,12 @@
     <string name="audiopass_usb_title">Прямой USB</string>
     <string name="audiopass_usb_permission">Разрешить доступ к USB</string>
     <string name="audiopass_usb_permission_hint">Android спрашивает разрешение при каждом подключении ЦАП. Пока вы не разрешите доступ, треки играют обычным способом.</string>
-    <string name="audiopass_usb_no_dac">Подключите USB-ЦАП — дальше Mochy всё сделает сам.</string>
+    <string name="audiopass_usb_no_dac">Подключите USB-ЦАП - дальше Mochy всё сделает сам.</string>
     <string name="audiopass_fixed_volume">Для ЦАП без собственной регулировки громкости</string>
     <string name="audiopass_usb_driver">USB-драйвер</string>
     <string name="audiopass_usb_driver_mochy">Собственный Mochy</string>
     <string name="audiopass_usb_driver_libusb">libusb</string>
-    <string name="audiopass_usb_driver_desc">Собственный драйвер Mochy обращается к ЦАП напрямую. libusb — открытая библиотека, которую используют многие USB-аудиоплееры; попробуйте её, если ЦАП щёлкает, молчит или не запускается, и вернитесь обратно, если лучше не станет.</string>
+    <string name="audiopass_usb_driver_desc">Собственный драйвер Mochy обращается к ЦАП напрямую. libusb - открытая библиотека, которую используют многие USB-аудиоплееры; попробуйте её, если ЦАП щёлкает, молчит или не запускается, и вернитесь обратно, если лучше не станет.</string>
     <string name="audiopass_every_rate">Все частоты, даже не указанные ЦАП</string>
     <string name="audiopass_every_rate_desc">Отправляет трек с его родной частотой, даже если ЦАП заявляет, что не поддерживает её. Одни ЦАПы играют её идеально, другие трещат. Попробуйте и отключите, если на какой-то частоте звук станет хуже.</string>
     <string name="audiopass_dac_volume">Громкость ЦАП</string>

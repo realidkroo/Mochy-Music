@@ -67,7 +67,7 @@ internal fun PlaylistsSection(
         playlists.forEach { playlist ->
             val sub = listOfNotNull(
                 playlist.trackCount?.let { stringResource(R.string.svc_integration_tracks_count, it) },
-                playlist.ownerName?.let { "by $it" },
+                playlist.ownerName?.let { stringResource(R.string.search_by_artist, it) },
                 playlist.description?.takeIf { playlist.isLibrary },
             ).joinToString(" · ").ifBlank { null }
 

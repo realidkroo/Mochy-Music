@@ -1,9 +1,11 @@
 package com.mochyy.mochymusic.viewmodels
 
+import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaItem
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.constants.AlbumSortType
 import com.mochyy.mochymusic.constants.ArtistSongSortType
@@ -22,6 +24,7 @@ import com.mochyy.mochymusic.ui.player.ipod.IpodPick
 import com.mochyy.mochymusic.ui.player.ipod.IpodRow
 import com.mochyy.mochymusic.ui.utils.resize
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -39,6 +42,7 @@ class IpodAlbum(val id: String, val title: String, val artist: String, val cover
 // the library as the ipod player's menus see it; warmed in the background so opening a menu doesn't wait on the database
 @HiltViewModel
 class IpodLibraryViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val database: MusicDatabase,
 ) : ViewModel() {
     private val cache = ConcurrentHashMap<IpodPage, IpodList>().apply {
@@ -101,7 +105,7 @@ class IpodLibraryViewModel @Inject constructor(
                     art = it.thumbnails.firstOrNull()?.resize(RowPx, RowPx),
                 )
             },
-            "No playlists yet",
+            context.getString(R.string.pc_no_playlists_yet),
         )
         IpodPage.Artists -> withArt(
             database.artists(ArtistSortType.NAME, false).first().map {
@@ -114,7 +118,7 @@ class IpodLibraryViewModel @Inject constructor(
                     roundArt = true,
                 )
             },
-            "No artists yet",
+            context.getString(R.string.module_page_empty_artists),
         )
         IpodPage.Albums -> withArt(
             albums().map {
@@ -126,7 +130,7 @@ class IpodLibraryViewModel @Inject constructor(
                     art = it.album.thumbnailUrl?.resize(RowPx, RowPx),
                 )
             },
-            "No albums yet",
+            context.getString(R.string.ps_ipod_no_albums),
         )
         IpodPage.Songs -> songs(database.songs(SongSortType.NAME, false).first(), art = true)
         IpodPage.LikedSongs -> songs(database.likedSongs(SongSortType.NAME, false).first(), art = true)
@@ -173,7 +177,7 @@ class IpodLibraryViewModel @Inject constructor(
         val stored = database.albumWithSongs(id).first()?.songs.orEmpty()
         if (stored.isNotEmpty()) return songs(stored, art = false)
         val page = withTimeoutOrNull(FetchTimeoutMs) { CatalogBackend.album(id).getOrNull() }
-            ?: return IpodList(listOf(IpodRow("empty", "Couldn't load this album, check your connection", null)))
+            ?: return IpodList(listOf(IpodRow("empty", context.getString(R.string.sweep_ui1_ipod_album_load_failed), null)))
         val existing = database.album(id).first()
         database.withTransaction {
             if (existing == null) insert(page) else update(existing.album, page, existing.artists)
@@ -185,7 +189,7 @@ class IpodLibraryViewModel @Inject constructor(
         if (rows.isEmpty()) IpodList(listOf(IpodRow("empty", emptyText, null))) else IpodList(rows, art = true)
 
     private fun songs(songs: List<Song>, art: Boolean): IpodList {
-        if (songs.isEmpty()) return IpodList(listOf(IpodRow("empty", "No songs yet", null)))
+        if (songs.isEmpty()) return IpodList(listOf(IpodRow("empty", context.getString(R.string.module_page_empty_songs), null)))
         val rows = songs.mapIndexed { index, song ->
             IpodRow(
                 key = "${song.id}#$index",
@@ -198,7 +202,7 @@ class IpodLibraryViewModel @Inject constructor(
         return IpodList(rows, songs, art = art)
     }
 
-    private fun songCount(count: Int) = if (count == 1) "1 song" else "$count songs"
+    private fun songCount(count: Int) = context.resources.getQuantityString(R.plurals.lib_song_count, count, count)
 
     private companion object {
         const val CoverPx = 400

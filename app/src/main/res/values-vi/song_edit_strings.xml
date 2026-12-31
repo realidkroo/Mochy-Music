@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the song edit sheet, the add to library first sheet, and select video -->
+<resources>
+    <!-- the edit sheet -->
+    <string name="song_edit_menu">Sửa thông tin bài hát</string>
+    <string name="song_edit_cover_custom">Tùy chỉnh</string>
+    <string name="song_edit_cover_current">Hiện tại</string>
+    <string name="song_edit_cover_looking">Đang tìm thêm ảnh bìa…</string>
+    <string name="song_edit_cover_pick">Chọn ảnh</string>
+    <string name="song_edit_name">Tên bài hát</string>
+    <string name="song_edit_name_hint">Bài hát này tên gì?</string>
+    <string name="song_edit_lyrics">Lời bài hát tùy chỉnh</string>
+    <string name="song_edit_lyrics_add">Thêm lời bài hát</string>
+    <string name="song_edit_lyrics_add_hint">Tệp .lrc, .ttml hoặc .txt</string>
+    <plurals name="song_edit_lyrics_lines">
+        <item quantity="one">%1$s · %2$d dòng</item>
+        <item quantity="other">%1$s · %2$d dòng</item>
+    </plurals>
+    <string name="song_edit_lyrics_remove">Xóa lời bài hát này</string>
+    <string name="lyrics_file_added">Đang dùng tệp lời bài hát của bạn</string>
+    <string name="song_edit_lyrics_unreadable">Không đọc được tệp đó. Hãy thử tệp .lrc hoặc .txt.</string>
+    <string name="song_edit_lyrics_keep">Giữ lời bài hát hiện có</string>
+    <string name="song_edit_lyrics_check">Kiểm tra nguồn khác</string>
+    <string name="song_edit_lyrics_source">%1$s · %2$s</string>
+    <string name="song_edit_lyrics_word">khớp từng từ</string>
+    <string name="song_edit_lyrics_line">khớp từng dòng</string>
+    <string name="song_edit_lyrics_plain">thường</string>
+    <string name="song_edit_lyrics_source_desc">Nguồn lời bài hát</string>
+    <string name="song_edit_offset">Đặt độ lệch lời bài hát</string>
+    <string name="song_edit_offset_value">%1$s s</string>
+    <string name="song_edit_offset_reset">Đặt độ lệch lời bài hát về 0</string>
+    <string name="song_edit_offset_min">-2 phút</string>
+    <string name="song_edit_offset_max">+3 phút</string>
+    <string name="song_edit_speed">Đặt tốc độ phát lại</string>
+    <string name="song_edit_speed_value">%1$s×</string>
+    <string name="song_edit_speed_min">0.25×</string>
+    <string name="song_edit_speed_max">5×</string>
+    <string name="song_edit_speed_hint">Lưu cùng bài hát này, nên lần nào phát cũng ở tốc độ này.</string>
+    <string name="song_edit_eq">Đặt bộ chỉnh âm cho bài hát</string>
+    <string name="song_edit_eq_none">Giống mọi bài hát khác</string>
+    <string name="song_edit_eq_desc">Bộ chỉnh âm cho bài hát này</string>
+    <string name="song_edit_artist">Đặt nghệ sĩ</string>
+    <string name="song_edit_artist_search">Tìm nghệ sĩ</string>
+    <string name="song_edit_artist_new">Thêm \"%1$s\"</string>
+    <string name="song_edit_artist_pick_one">Chọn ít nhất một nghệ sĩ.</string>
+    <string name="song_edit_more">Chi tiết khác</string>
+    <string name="song_edit_album">Album</string>
+    <string name="song_edit_album_hint">Tên album</string>
+    <string name="song_edit_year">Năm</string>
+    <string name="song_edit_year_hint">Năm phát hành</string>
+    <string name="song_edit_video">Video</string>
+    <string name="song_edit_video_auto">Mochy tìm</string>
+    <string name="song_edit_video_picked">Bạn chọn</string>
+    <string name="song_edit_video_none">Không có video</string>
+    <string name="song_edit_saving">Đang lưu…</string>
+    <string name="song_edit_failed">Không lưu được thay đổi. Hãy thử lại.</string>
+
+    <!-- shown first when the song isn't in the library yet -->
+    <string name="song_edit_need_library">Bạn cần thêm bài hát này vào thư viện để sửa nó.</string>
+    <string name="song_edit_add_to_library">Thêm vào thư viện</string>
+    <string name="song_edit_not_now">Để sau</string>
+
+    <!-- select video -->
+    <string name="video_pick_title">Chọn video</string>
+    <string name="video_pick_subtitle">Sai video? Hoặc không có?</string>
+    <string name="video_pick_search">Tìm video trên YouTube</string>
+    <string name="video_pick_auto">Để Mochy tìm</string>
+    <string name="video_pick_auto_desc">Video chính thức, nếu có</string>
+    <string name="video_pick_none">Không có video</string>
+    <string name="video_pick_none_desc">Bài hát này chỉ hiển thị ảnh bìa</string>
+    <string name="video_pick_nothing">Không tìm thấy gì. Hãy thử từ khóa khác.</string>
+    <string name="video_pick_next">Tiếp theo</string>
+    <string name="video_wrong">Sai video?</string>
+    <string name="video_find">Tìm video</string>
+</resources>

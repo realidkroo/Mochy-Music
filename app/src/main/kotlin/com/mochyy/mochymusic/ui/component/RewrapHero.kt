@@ -54,6 +54,7 @@ import com.mochyy.mochymusic.ui.screens.recap.rewarpExtras
 import com.mochyy.mochymusic.ui.screens.recap.rewrapYearFor
 import com.mochyy.mochymusic.ui.screens.recap.smoothSeg
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
+import com.mochyy.mochymusic.ui.theme.LookShapes
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.resize
 import kotlinx.coroutines.flow.first
@@ -70,8 +71,9 @@ class RewrapHeroCard internal constructor(internal val bundle: RewarpBundle) {
 /** the hero card that opens your yearly rewrap, there from the 1st of december to the 6th of january */
 @Immutable
 data class RewrapHeroItem(val card: RewrapHeroCard) : HeroCarouselItem {
-    override fun label(isPlaying: Boolean): HeroLabel = HeroLabel("Rewrap", textRes = R.string.rw_brand_name)
-    override val mainText: String = "Your yearly rewrap is here"
+    override fun label(isPlaying: Boolean): HeroLabel = HeroLabel("", textRes = R.string.rw_brand_name)
+    override val mainText: String = ""
+    override val mainTextRes: Int = R.string.ui_hero_rewrap_title
     override val subText: String = ""
     override val thumbnailUrl: String? = null
     override val mediaId: String? = null
@@ -217,7 +219,7 @@ private fun RewrapHeroArt(card: RewrapHeroCard, seconds: () -> Float) {
                 },
         )
         val stair = w * StairShare
-        val shape = remember(stair) { RoundedCornerShape(stair * 0.12f) }
+        val shape = remember(stair, LookShapes.roundness) { RoundedCornerShape(stair * 0.12f) }
         val blank = remember { ColorPainter(StairBlank) }
         StairSteps.forEachIndexed { k, step ->
             AsyncImage(

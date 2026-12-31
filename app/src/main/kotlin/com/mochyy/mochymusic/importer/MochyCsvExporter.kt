@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.importer
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.PlaylistEntity
 import com.mochyy.mochymusic.db.entities.Song
@@ -27,7 +29,7 @@ object MochyCsvExporter {
         var playlistSongs = 0
         playlists.forEach { playlist ->
             // two playlists with one name would merge on import; keep them apart
-            var name = playlist.playlist.name.ifBlank { "Untitled playlist" }
+            var name = playlist.playlist.name.ifBlank { App.string(R.string.s3_untitled_playlist) }
             var suffix = 2
             while (!usedNames.add(name)) name = "${playlist.playlist.name} ($suffix)".also { suffix++ }
 

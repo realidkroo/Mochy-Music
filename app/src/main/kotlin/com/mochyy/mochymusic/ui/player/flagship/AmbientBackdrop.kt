@@ -31,7 +31,7 @@ import kotlin.math.floor
 import kotlin.math.sin
 
 // one shader for every ambient backdrop: each draw sets its own numbers first, so nothing compiles on a song change
-private val sharedAmbientShader: Any? by lazy {
+internal val sharedAmbientShader: Any? by lazy {
     if (Build.VERSION.SDK_INT >= 33) createAgslShader(AmbientShaderSource) else null
 }
 
@@ -167,8 +167,8 @@ half4 main(float2 fragCoord) {
     c += 0.06 * float2(sin(c.y * 4.5 + t * 2.0), cos(c.x * 4.0 - t * 3.0));
     c += 0.035 * float2(sin((c.x + c.y) * 7.0 - t * 4.0), cos((c.x - c.y) * 6.0 + t * 5.0));
 
-    // grid coordinates, each cell's centre on a whole number
-    float2 g = (c + 0.5) * 4.0 - 0.5;
+    // grid coordinates, each cell's centre on a whole number; held just past the outer cells, or the ends of a wide screen are too far from any colour and go black
+    float2 g = clamp((c + 0.5) * 4.0 - 0.5, -1.0, 4.0);
     float3 col = float3(0.0);
     float sum = 0.0001;
     for (int i = 0; i < 16; i++) {

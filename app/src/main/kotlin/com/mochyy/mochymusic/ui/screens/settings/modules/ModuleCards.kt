@@ -81,6 +81,7 @@ internal fun EnableCard(entry: ModuleEntry, onChange: (Boolean) -> Unit) {
         if (entry.adds(ModuleFeature.Look)) add(stringResource(R.string.module_use_look))
         if (entry.adds(ModuleFeature.AudioProcessor)) add(stringResource(R.string.module_use_audio))
         if (entry.adds(ModuleFeature.Integration)) add(stringResource(R.string.module_use_integration, name))
+        if (entry.adds(ModuleFeature.Crossmix)) add(stringResource(R.string.module_use_crossmix))
     }
     PageCard(padding = 14) {
         Row(

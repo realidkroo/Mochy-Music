@@ -143,10 +143,10 @@ private fun moduleItems(): List<SettingsItem> {
     val overlay = LocalZoomOutOverlayState.current
     val until by UnverifiedCode.allowedUntil(context).collectAsState()
     val allowed = until > System.currentTimeMillis()
-    val endsOn = remember(until) { DateUtils.formatDateTime(context, until, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME) }
+    val endsOn = remember(until) { if (!allowed || until == UnverifiedCode.Forever) "" else DateUtils.formatDateTime(context, until, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME) }
     return listOf(
         switchItem(
-            key = "Allow unverified script modules",
+            key = "Allow untrusted script modules",
             title = stringResource(R.string.security_allow_unverified),
             icon = painterResource(R.drawable.puzzle),
             checked = allowed,

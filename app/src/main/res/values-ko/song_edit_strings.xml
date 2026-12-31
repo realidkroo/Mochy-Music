@@ -15,9 +15,10 @@
         <item quantity="other">%1$s · %2$d줄</item>
     </plurals>
     <string name="song_edit_lyrics_remove">이 가사 삭제</string>
-    <string name="lyrics_file_added">내 가사 파일을 사용합니다</string>
-    <string name="song_edit_lyrics_unreadable">파일을 읽을 수 없습니다. .lrc 또는 .txt 파일을 사용해 보세요.</string>
+    <string name="lyrics_file_added">내 가사 파일을 사용해요</string>
+    <string name="song_edit_lyrics_unreadable">파일을 읽을 수 없어요. .lrc 또는 .txt 파일을 사용해 보세요.</string>
     <string name="song_edit_lyrics_keep">기존 가사 유지</string>
+    <string name="song_edit_lyrics_check">다른 소스 확인</string>
     <string name="song_edit_lyrics_source">%1$s · %2$s</string>
     <string name="song_edit_lyrics_word">단어별 동기화</string>
     <string name="song_edit_lyrics_line">줄별 동기화</string>
@@ -32,7 +33,7 @@
     <string name="song_edit_speed_value">%1$s×</string>
     <string name="song_edit_speed_min">0.25×</string>
     <string name="song_edit_speed_max">5×</string>
-    <string name="song_edit_speed_hint">이 곡에 저장되어 매번 이 속도로 재생됩니다.</string>
+    <string name="song_edit_speed_hint">이 곡에 저장되어 매번 이 속도로 재생돼요.</string>
     <string name="song_edit_eq">이퀄라이저 프리셋 설정</string>
     <string name="song_edit_eq_none">다른 곡과 동일하게</string>
     <string name="song_edit_eq_desc">이 곡의 이퀄라이저 프리셋</string>
@@ -50,18 +51,18 @@
     <string name="song_edit_video_picked">직접 선택함</string>
     <string name="song_edit_video_none">동영상 없음</string>
     <string name="song_edit_saving">저장 중…</string>
-    <string name="song_edit_failed">변경 사항을 저장할 수 없습니다. 다시 시도하세요.</string>
-    <string name="song_edit_need_library">편집하려면 먼저 이 곡을 보관함에 추가해야 합니다.</string>
+    <string name="song_edit_failed">변경 사항을 저장할 수 없어요. 다시 시도하세요.</string>
+    <string name="song_edit_need_library">편집하려면 먼저 이 곡을 보관함에 추가해야 해요.</string>
     <string name="song_edit_add_to_library">보관함에 추가</string>
     <string name="song_edit_not_now">나중에</string>
     <string name="video_pick_title">동영상 선택</string>
     <string name="video_pick_subtitle">동영상이 잘못되었거나 없나요?</string>
     <string name="video_pick_search">YouTube 동영상 검색</string>
     <string name="video_pick_auto">Mochy가 찾도록 하기</string>
-    <string name="video_pick_auto_desc">공식 동영상이 있으면 사용합니다</string>
+    <string name="video_pick_auto_desc">공식 동영상이 있으면 사용해요</string>
     <string name="video_pick_none">동영상 없음</string>
-    <string name="video_pick_none_desc">이 곡은 커버만 표시합니다</string>
-    <string name="video_pick_nothing">결과가 없습니다. 다른 검색어로 시도하세요.</string>
+    <string name="video_pick_none_desc">이 곡은 커버만 표시해요</string>
+    <string name="video_pick_nothing">결과가 없어요. 다른 검색어로 시도하세요.</string>
     <string name="video_pick_next">다음</string>
     <string name="video_wrong">동영상이 잘못되었나요?</string>
     <string name="video_find">동영상 찾기</string>

@@ -8,8 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,16 +58,20 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.crossmix.TrackAnalysis
 import com.mochyy.mochymusic.db.entities.PlaylistTransition
 import com.mochyy.mochymusic.mixit.MixItEffect
 import com.mochyy.mochymusic.mixit.MixItLimits
 import com.mochyy.mochymusic.mixit.MixItPlanner
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -152,7 +155,7 @@ internal fun MixItWaveformDeck(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1_500, easing = LinearEasing),
+                animation = loopTween(1_500, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "waveScanPos",
@@ -186,7 +189,7 @@ internal fun MixItWaveformDeck(
             onJumpTo = { newStart ->
                 val maxStart = (currentOutDur - 500L).coerceAtLeast(0L)
                 val snapped = if (currentDraft.snapToBeat) {
-                    MixItPlanner.snapToNearestBeat(newStart, currentOutAnalysis)
+                    MixItPlanner.snapToBarOrBeat(newStart, currentOutAnalysis)
                 } else newStart
                 currentOnChange(currentDraft.copy(outStartMs = snapped.coerceIn(0L, maxStart)))
             },
@@ -388,11 +391,11 @@ internal fun MixItWaveformDeck(
                             if (working.snapToBeat) {
                                 val snapped = when (target) {
                                     ActiveDrag.OutWave -> working.copy(
-                                        outStartMs = MixItPlanner.snapToNearestBeat(working.outStartMs, currentOutAnalysis)
+                                        outStartMs = MixItPlanner.snapToBarOrBeat(working.outStartMs, currentOutAnalysis)
                                             .coerceIn(0L, (currentOutDur - 500L).coerceAtLeast(0L)),
                                     )
                                     ActiveDrag.InWave -> working.copy(
-                                        inStartMs = MixItPlanner.snapToNearestBeat(working.inStartMs, currentInAnalysis)
+                                        inStartMs = MixItPlanner.snapToBarOrBeat(working.inStartMs, currentInAnalysis)
                                             .coerceIn(0L, (currentInDur - 500L).coerceAtLeast(0L)),
                                     )
                                     ActiveDrag.WindowLeft, ActiveDrag.WindowRight -> working.copy(
@@ -458,7 +461,7 @@ internal fun MixItWaveformDeck(
                     winRight = winRightPx,
                 )
 
-                // High-resolution real PCM waveform — Track 1 (Outgoing)
+                // High-resolution real PCM waveform - Track 1 (Outgoing)
                 drawHighResWaveform(
                     rect = lane1Rect,
                     analysis = outAnalysis,
@@ -475,7 +478,7 @@ internal fun MixItWaveformDeck(
                     scratch = waveScratch,
                 )
 
-                // High-resolution real PCM waveform — Track 2 (Incoming)
+                // High-resolution real PCM waveform - Track 2 (Incoming)
                 drawHighResWaveform(
                     rect = lane2Rect,
                     analysis = inAnalysis,
@@ -652,26 +655,34 @@ internal fun MixItWaveformDeck(
                 val inStackTop = lane2Top + (laneHeight - (badgePx * 2f + gapPx)) / 2f
 
                 YellowDeckBadge(
-                    label = if (outFx != MixItEffect.NONE && outFx != MixItEffect.CROSSFADE) outFx.shortLabel.take(3) else "Fx",
+                    label = if (outFx != MixItEffect.NONE && outFx != MixItEffect.CROSSFADE) {
+                        stringResource(outFx.shortLabelRes).take(3)
+                    } else {
+                        stringResource(R.string.mixit_badge_fx)
+                    },
                     highlighted = outFx != MixItEffect.NONE && outFx != MixItEffect.CROSSFADE,
                     onClick = onOpenOutEffects,
                     modifier = Modifier.offset { IntOffset(outColX.roundToInt(), outStackTop.roundToInt()) },
                 )
                 YellowDeckBadge(
-                    label = "Mix",
+                    label = stringResource(R.string.mixit_badge_mix),
                     highlighted = outMixActive,
                     onClick = onOpenOutMix,
                     modifier = Modifier.offset { IntOffset(outColX.roundToInt(), (outStackTop + badgePx + gapPx).roundToInt()) },
                 )
 
                 YellowDeckBadge(
-                    label = if (inFx != MixItEffect.NONE && inFx != MixItEffect.CROSSFADE) inFx.shortLabel.take(3) else "Fx",
+                    label = if (inFx != MixItEffect.NONE && inFx != MixItEffect.CROSSFADE) {
+                        stringResource(inFx.shortLabelRes).take(3)
+                    } else {
+                        stringResource(R.string.mixit_badge_fx)
+                    },
                     highlighted = inFx != MixItEffect.NONE && inFx != MixItEffect.CROSSFADE,
                     onClick = onOpenInEffects,
                     modifier = Modifier.offset { IntOffset(inColX.roundToInt(), inStackTop.roundToInt()) },
                 )
                 YellowDeckBadge(
-                    label = "Mix",
+                    label = stringResource(R.string.mixit_badge_mix),
                     highlighted = inMixActive,
                     onClick = onOpenInMix,
                     modifier = Modifier.offset { IntOffset(inColX.roundToInt(), (inStackTop + badgePx + gapPx).roundToInt()) },
@@ -756,7 +767,7 @@ internal fun MixItWaveformDeck(
             onJumpTo = { newStart ->
                 val maxStart = (currentInDur - 500L).coerceAtLeast(0L)
                 val snapped = if (currentDraft.snapToBeat) {
-                    MixItPlanner.snapToNearestBeat(newStart, currentInAnalysis)
+                    MixItPlanner.snapToBarOrBeat(newStart, currentInAnalysis)
                 } else newStart
                 currentOnChange(currentDraft.copy(inStartMs = snapped.coerceIn(0L, maxStart)))
             },

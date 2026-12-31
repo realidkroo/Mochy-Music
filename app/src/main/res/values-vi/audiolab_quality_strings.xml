@@ -29,4 +29,22 @@
     <string name="aq_status_on">Đang bật</string>
     <string name="aq_status_off_tap">Đang tắt, chạm để bật</string>
     <string name="aq_status_not_installed">Chưa cài đặt</string>
+    <string name="aq_page_title">Chất lượng âm thanh</string>
+    <string name="aq_section_streaming_options">Tùy chọn phát trực tuyến</string>
+    <string name="aq_studio_only">Chỉ dùng bản studio</string>
+    <string name="aq_fast_start_upgrade">Phát chất lượng thấp trước rồi thay bằng bản lossless khi tải xong</string>
+    <string name="aq_provider_wait">Thời gian chờ nguồn phát</string>
+    <string name="aq_streaming_order">Thứ tự phát trực tuyến</string>
+    <string name="aq_streaming_order_sub">kéo để sắp xếp lại, vuốt để xóa khỏi thứ tự</string>
+    <string name="aq_download_order">Thứ tự tải xuống</string>
+    <string name="aq_download_order_sub">thứ tự dùng khi nguồn không khả dụng</string>
+    <string name="aq_add_provider">Thêm nguồn phát</string>
+    <string name="aq_add_provider_empty">Tất cả nguồn phát khả dụng đã có trong thứ tự này</string>
+    <string name="aq_open_modules">Duyệt mô-đun</string>
+    <string name="aq_remove_from_order">Xóa</string>
+    <string name="aq_empty_order">Không có nguồn phát nào trong thứ tự. Nhấn + để thêm.</string>
+    <string name="aq_sheet_stream_sub">Chất lượng phát trực tuyến</string>
+    <string name="aq_sheet_download_sub">Chất lượng tải xuống</string>
+    <string name="aq_quality_hires">Lossless Hi-Res</string>
+    <string name="aq_upgrading_note">Đang nâng cấp từ %1$s lên %2$s bởi %3$s…</string>
 </resources>

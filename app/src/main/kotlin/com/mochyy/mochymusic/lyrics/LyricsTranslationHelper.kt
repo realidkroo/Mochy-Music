@@ -394,7 +394,7 @@ object LyricsTranslationHelper {
                     } else if (translatedLines != null) {
                         Result.success(translatedLines)
                     } else {
-                        Result.failure(Exception("No translation received"))
+                        Result.failure(Exception(context.getString(com.mochyy.mochymusic.R.string.s3_translate_no_received)))
                     }
                 } else {
                     Timber.d("Using non-streaming for translation")
@@ -515,7 +515,9 @@ object LyricsTranslationHelper {
                 sourceLanguage = sourceLanguage.ifBlank { "auto" },
             )
             if (translated == null) {
-                _status.value = TranslationStatus.Error("Translation failed")
+                _status.value = TranslationStatus.Error(
+                    com.mochyy.mochymusic.App.string(com.mochyy.mochymusic.R.string.s3_translate_failed),
+                )
                 return@launchTranslation
             }
 

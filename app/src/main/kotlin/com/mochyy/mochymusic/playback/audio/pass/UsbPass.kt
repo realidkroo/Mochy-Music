@@ -17,8 +17,7 @@ internal class UsbPass private constructor(
     val usbDeviceId: Int,
     override val deviceName: String,
     plan: UsbAudioDescriptors.Plan,
-    unit: UsbAudioDescriptors.VolumeUnit?,
-    rememberedDb: Double?,
+    startDb: Double,
 ) : PassTransport {
 
     override val sampleRate = plan.rate
@@ -34,22 +33,33 @@ internal class UsbPass private constructor(
         if (handle == 0L) -1 else PassNative.usbControl(handle, type, request, value, index, data)
     }
 
-    /** the dac's own volume, turned down before the first sound; null when it has none */
-    val volume: UsbDacVolume? = unit?.let { runCatching { UsbDacVolume.open(transfer, it) }.getOrNull() }?.also { v ->
-        // the level picked last time comes back, but never louder than the dac's own knob was left
-        rememberedDb?.let { db -> v.set(transfer, minOf(db, v.originalDb)) }
-    }
-
+    private var volume: UsbDacVolume? = null
+    @Volatile private var softwareDb = startDb
+    @Volatile private var failed = false
     @Volatile private var unplugged = false
 
-    /** called off the playback thread; usb control requests are safe beside the streaming worker */
+    override val gain: Float
+        get() {
+            val hardware = volume ?: return softwareGain(softwareDb)
+            // A DAC's lowest physical step is not necessarily silence.
+            return if (hardware.muted) 0f else 1f
+        }
+
+    override val ownVolume get() = volume?.let { AudioPass.DacVolume(it.minDb, it.maxDb, it.currentDb) }
+        ?: AudioPass.SoftVolume.copy(currentDb = softwareDb, software = true)
+
     @Synchronized
-    fun setVolume(db: Double): Double? = volume?.set(transfer, db)
-
-    override val ownVolume: AudioPass.DacVolume?
-        get() = volume?.let { AudioPass.DacVolume(it.minDb, it.maxDb, it.currentDb) }
-
-    override fun setOwnVolume(db: Double): Boolean = setVolume(db) != null
+    override fun setOwnVolume(db: Double): Boolean {
+        if (handle == 0L || unplugged || failed) return false
+        try {
+            volume?.set(transfer, db) ?: run { softwareDb = db }
+        } catch (error: Exception) {
+            failed = true
+            PassNative.usbFlush(handle)
+            throw VolumeFailure(error)
+        }
+        return true
+    }
 
     fun markUnplugged() {
         unplugged = true
@@ -72,14 +82,15 @@ internal class UsbPass private constructor(
     @Synchronized
     override fun release() {
         if (handle == 0L) return
-        // the dac goes back as loud as it was found: its attenuator lives in the dac and would follow it into every other app
-        if (!unplugged) runCatching { volume?.restore(transfer) }
+        // Never raise the DAC during hand-back. Submitted USB packets can still be audible.
+        PassNative.usbFlush(handle)
         PassNative.usbClose(handle)
         handle = 0L
         runCatching { connection.close() }
     }
 
     private inline fun <T> call(block: () -> T): T {
+        if (failed) throw VolumeFailure()
         if (unplugged) throw PassFailure("the dac was unplugged")
         if (handle == 0L) throw PassFailure("the dac is closed")
         return try {
@@ -98,7 +109,7 @@ internal class UsbPass private constructor(
             channels: Int,
             sourceBits: Int,
             allowFixedVolume: Boolean,
-            rememberedDb: Double?,
+            startDb: Double,
             driver: UsbDriver = UsbDriver.MOCHY,
             everyRate: Boolean = false,
         ): UsbPass {
@@ -119,12 +130,23 @@ internal class UsbPass private constructor(
             }
             val plan = plans[PassNative.usbChosen(handle)]
             val name = device.productName?.trim()?.takeIf { it.isNotEmpty() } ?: "USB DAC"
-            val pass = UsbPass(connection, handle, device.deviceId, name, plan, dac.volume, rememberedDb)
-            if (pass.volume == null && !allowFixedVolume) {
+            val pass = UsbPass(connection, handle, device.deviceId, name, plan, startDb)
+            try {
+                // The fixed-output opt-in only covers devices without a control.
+                // A failed write or missing readback can never grant that permission.
+                if (dac.volume != null) {
+                    val volume = UsbDacVolume.open(pass.transfer, dac.volume) ?: throw VolumeFailure()
+                    pass.volume = volume
+                    val target = if (startDb <= AudioPass.SoftVolume.minDb) volume.minDb
+                        else minOf(startDb, volume.originalDb, volume.maxDb)
+                    if (target < volume.minDb) throw VolumeFailure()
+                    if (target != volume.currentDb) volume.set(pass.transfer, target)
+                }
+                return pass
+            } catch (error: Exception) {
                 pass.release()
-                throw PassFailure("the dac's volume couldn't be turned down first")
+                throw VolumeFailure(error)
             }
-            return pass
         }
 
         // the same order the native side reads them in, 26 ints a plan

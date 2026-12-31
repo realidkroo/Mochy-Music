@@ -27,7 +27,7 @@
     <!-- Cipher Settings -->
     <string name="cipher_settings_title">Cipher</string>
     <string name="cipher_status_not_loaded">Не загружен</string>
-    <string name="cipher_status_stale">Устарел — обновится при следующем воспроизведении</string>
+    <string name="cipher_status_stale">Устарел - обновится при следующем воспроизведении</string>
     <string name="cipher_status_ready">Готов</string>
     <string name="cipher_card_description">YouTube подписывает ссылки на потоки скриптом плеера, который периодически меняется. mochy кэширует этот скрипт и автоматически загружает его заново.</string>
     <string name="cipher_player_id">ID плеера</string>
@@ -40,7 +40,7 @@
     <string name="cipher_refreshing">Обновление…</string>
     <string name="cipher_refresh_now">Обновить сейчас</string>
     <string name="cipher_downloading_script">Загрузка актуального скрипта плеера</string>
-    <string name="cipher_rate_limited">Превышен лимит запросов — повторите через %1$s</string>
+    <string name="cipher_rate_limited">Превышен лимит запросов - повторите через %1$s</string>
     <plurals name="cipher_manual_refreshes_left">
         <item quantity="one">Осталось %1$d ручное обновление</item>
         <item quantity="few">Осталось %1$d ручных обновления</item>
@@ -48,7 +48,7 @@
         <item quantity="other">Осталось %1$d ручных обновлений</item>
     </plurals>
     <string name="cipher_updated_to_player">Обновлено до плеера %1$s</string>
-    <string name="cipher_refresh_failed">Не удалось обновить — проверьте подключение и попробуйте снова</string>
+    <string name="cipher_refresh_failed">Не удалось обновить - проверьте подключение и попробуйте снова</string>
     <string name="cipher_clear_cached_title">Очистить кэшированный скрипт</string>
     <string name="cipher_cache_cleared_msg">Кэшированный скрипт плеера очищен</string>
     <string name="cipher_duration_hms">%1$dч %2$02dм %3$02dс</string>
@@ -143,7 +143,7 @@
     <string name="discord_cd_close">Закрыть</string>
     <string name="discord_spin_full_turn">Один полный оборот</string>
     <string name="discord_spin_smoothness">Плавность</string>
-    <string name="discord_spin_note">Вращается бесконечно. Discord может показывать изображения только из сети, поэтому Mochy делает GIF из обложки и загружает его на бесплатный файлообменник (uguu.se, который удаляет файлы через три часа). Более медленное и плавное вращение создаёт GIF большего размера, который дольше загружается; пока он готовится, показывается обычная обложка. 50 к/с — максимальная плавность для GIF.</string>
+    <string name="discord_spin_note">Вращается бесконечно. Discord может показывать изображения только из сети, поэтому Mochy делает GIF из обложки и загружает его на бесплатный файлообменник (uguu.se, который удаляет файлы через три часа). Более медленное и плавное вращение создаёт GIF большего размера, который дольше загружается; пока он готовится, показывается обычная обложка. 50 к/с - максимальная плавность для GIF.</string>
     <string name="discord_placeholder_list_title">Список переменных</string>
     <string name="discord_placeholder_example_title">Например, такое название активности</string>
     <string name="discord_placeholder_shows_up_as">отображается как</string>

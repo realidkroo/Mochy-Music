@@ -33,7 +33,7 @@ object LocalFileNames {
 
     // "01 - ", "01. ", "1) " or a zero-padded "01 " in front of a ripped album's song
     private val TrackNumber = Regex("^(?:\\d{1,3}\\s*[.)_-]\\s*|0\\d\\s+)(?=\\S)")
-    private val ArtistSeparator = Regex("\\s+[-–—]\\s+")
+    private val ArtistSeparator = Regex("\\s+[-\u2013\u2014]\\s+")
     private val Spaces = Regex("\\s+")
 
     fun kind(name: String, mime: String? = null): Kind {

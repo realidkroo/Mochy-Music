@@ -21,7 +21,7 @@
     <string name="module_remove_short">Удалить</string>
     <string name="module_remove_title">Удалить %1$s?</string>
     <string name="module_remove_body">Его настройки и всё, что вы в него добавили, будут удалены вместе с ним. Вы сможете добавить его снова в любой момент.</string>
-    <string name="modules_find_more_body">Модуль — это сторонний сервис. Mochy запрашивает у него только треки, тексты или оформление, и модуль не имеет доступа к остальным данным приложения.</string>
+    <string name="modules_find_more_body">Модуль - это сторонний сервис. Mochy запрашивает у него только треки, тексты или оформление, и модуль не имеет доступа к остальным данным приложения.</string>
     <string name="modules_add_from_link">Добавить по ссылке</string>
     <string name="modules_link_hint">https://… или проект на GitHub. Можно вставить несколько, по одной на строку</string>
     <string name="modules_link_check">Проверить ссылку</string>
@@ -54,7 +54,7 @@
     <string name="module_pages">Страницы</string>
     <string name="module_pages_off">Включите модуль, чтобы открывать его страницы.</string>
     <string name="module_page_missing">Эта страница больше недоступна. Включите модуль снова или добавьте его заново.</string>
-    <string name="module_servers_body">Если сервер не работает, не пишите нам — сообщайте владельцу сервера. РАДИ ВСЕГО СВЯТОГО</string>
+    <string name="module_servers_body">Если сервер не работает, не пишите нам - сообщайте владельцу сервера. РАДИ ВСЕГО СВЯТОГО</string>
     <string name="module_server_built_in">Встроенный</string>
     <string name="module_server_remove">Удалить %1$s</string>
     <string name="module_server_add">Добавить сервер</string>
@@ -106,7 +106,7 @@
     <string name="module_test_search">Найти любой трек</string>
     <string name="module_test_play">Воспроизвести</string>
     <string name="module_run_test">Запустить проверку</string>
-    <string name="module_test_passed">Всё работает. Когда модуль %1$s включён, включите любой трек — всплывающее уведомление покажет, из какого источника он воспроизводится.</string>
+    <string name="module_test_passed">Всё работает. Когда модуль %1$s включён, включите любой трек - всплывающее уведомление покажет, из какого источника он воспроизводится.</string>
     <string name="module_remove">Удалить этот модуль</string>
     <string name="module_apple_limits">Недоступно: Lossless, Dolby Atmos и пространственное аудио Apple (Apple кодирует их только под собственную DRM-защиту FairPlay), а также скачивание (веб-плееры не получают офлайн-лицензий).</string>
     <string name="quality_module_stream">Поток</string>
@@ -139,7 +139,7 @@
     <string name="module_items_nothing">Внутри нет ничего, что %1$s мог бы использовать.</string>
     <string name="module_items_broken">Содержимое повреждено и не может быть запущено. Попросите автора предоставить исправленную копию.</string>
     <string name="module_items_too_big">Файл слишком велик для %1$s.</string>
-    <string name="modules_file_not_signed">Невозможно установить: этот .zip содержит собственный код приложения, а Mochy запускает только код, подписанный собственным ключом Mochy. Автор может выпустить его как пакет модулей .mochypck — их Mochy запускает в изолированной песочнице.</string>
+    <string name="modules_file_not_signed">Невозможно установить: этот .zip содержит собственный код приложения, а Mochy запускает только код, подписанный собственным ключом Mochy. Автор может выпустить его как пакет модулей .mochypck - их Mochy запускает в изолированной песочнице.</string>
     <string name="modules_code_broken">Код этого модуля не запустился. Возможно, он создан для другой версии Mochy.</string>
     <string name="modules_github_no_release">В этом проекте GitHub ещё нет опубликованных релизов. Попросите автора выпустить релиз с прикреплённым .zip-файлом модуля.</string>
     <string name="modules_github_no_module">В последнем релизе нет модуля. Mochy ищет .zip-файл с \"mochyymodule\" в названии, например glass.mochyymodule.zip.</string>
@@ -191,7 +191,7 @@
     <string name="module_browser_not_set_up">Каталог модулей ещё не настроен в этой сборке.</string>
     <string name="module_browser_nothing">По этому запросу пока ничего не найдено.</string>
     <string name="module_browser_fetch_failed">Не удалось скачать %1$s. Попробуйте чуть позже.</string>
-    <string name="module_browser_locked_note">%1$s — платный модуль. Получите его в Mochy\'s Bar, а затем вернитесь и добавьте сюда.</string>
+    <string name="module_browser_locked_note">%1$s - платный модуль. Получите его в Mochy\'s Bar, а затем вернитесь и добавьте сюда.</string>
     <string name="module_browser_sign_out">Выйти из каталога</string>
     <string name="module_store_best">Лучший выбор</string>
     <plurals name="module_updates_available">
@@ -307,14 +307,14 @@
     <string name="module_script_files_title">Внутри этого пакета</string>
     <string name="module_script_flags_title">На что обратить внимание</string>
     <string name="module_script_warn_continue">Я понимаю, продолжить</string>
-    <string name="module_script_blocked_title">Заблокировано — хорошая попытка</string>
+    <string name="module_script_blocked_title">Заблокировано - хорошая попытка</string>
     <string name="modules_add_new_title">Добавить новый модуль</string>
     <string name="modules_add_zip_tile">Добавить zip-\nмодуль</string>
     <string name="modules_add_link_tile">По ссылке</string>
     <string name="modules_add_or">или</string>
     <string name="modules_go_back">назад</string>
     <string name="modules_rules_heading">Модули должны соблюдать несколько правил</string>
-    <string name="modules_rule_1">1. HTTP запрещён — поддерживается только HTTPS</string>
+    <string name="modules_rule_1">1. HTTP запрещён - поддерживается только HTTPS</string>
     <string name="modules_rule_2">2. Нужен совместимый файл manifest.json</string>
     <string name="modules_rule_3">3. Если есть скрипты, нужен тот же ключ подписи</string>
     <string name="modules_rule_4">4. Для локального модуля включите локальный HTTP в настройках «Конфиденциальность и безопасность»</string>
@@ -430,7 +430,7 @@
     <string name="slot_share_hint">Скопированные ссылки на трек берутся из первого источника, где он есть.</string>
     <string name="slot_looks_hint">Если два оформления пересекаются, побеждает расположенное выше.</string>
     <string name="slot_fx_hint">Эффекты, которые эти модули добавляют в микшер.</string>
-    <string name="slot_picks_hint">Быстрый выбор, самые прослушиваемые и треки, к которым хочется вернуться — на основе вашей истории.</string>
+    <string name="slot_picks_hint">Быстрый выбор, самые прослушиваемые и треки, к которым хочется вернуться - на основе вашей истории.</string>
     <string name="slot_artist_hint">Страницы исполнителей получают доп. данные из этих источников, сверху вниз.</string>
     <string name="slot_artist_photo_hint">Более чёткие фото исполнителей. Побеждает первый источник с фото.</string>
     <string name="slot_artist_banner_hint">Большое изображение за именем исполнителя.</string>
@@ -598,7 +598,7 @@
     <string name="modules_pack_damaged">Этот пакет повреждён или не скачался до конца. Скачайте его заново и повторите попытку.</string>
     <string name="modules_pack_unsafe">В этом пакете есть файлы, которые Mochy не может открыть из соображений безопасности, поэтому он не был добавлен.</string>
     <string name="modules_pack_empty">В этом пакете нет ничего, что Mochy может запустить.</string>
-    <string name="modules_pack_native">Этот пакет содержит нативный код — такое разрешено только пакетам, подписанным Mochy.</string>
+    <string name="modules_pack_native">Этот пакет содержит нативный код - такое разрешено только пакетам, подписанным Mochy.</string>
     <string name="modules_pack_needs_81">Для этого пакета требуется Android 8.1 или новее.</string>
     <string name="modules_pack_needs_8">Для пакетов сообщества требуется Android 8 или новее.</string>
     <string name="modules_pack_id_taken">У него такое же внутреннее имя, как у уже установленного модуля (%1$s). Сначала удалите старый модуль или попросите автора переименовать свой.</string>

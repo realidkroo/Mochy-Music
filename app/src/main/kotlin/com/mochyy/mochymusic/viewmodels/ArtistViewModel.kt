@@ -6,6 +6,7 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CanvasBackend
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.module.TrackQuery
@@ -353,9 +354,9 @@ class ArtistViewModel @Inject constructor(
                 ?.items?.firstOrNull() as? SongItem
                 ?: return null
             return ArtistRelease(
-                label = "Highlight",
+                label = context.getString(R.string.sweep_ui1_artist_highlight),
                 title = top.title,
-                subtitle = top.album?.name ?: "Top song",
+                subtitle = top.album?.name ?: context.getString(R.string.rw_top_song),
                 thumbnailUrl = top.thumbnail,
                 dateLabel = null,
                 song = top,
@@ -369,13 +370,15 @@ class ArtistViewModel @Inject constructor(
             date != null -> ChronoUnit.DAYS.between(date, LocalDate.now()) in 0..120
             else -> album.year != null && album.year!! >= LocalDate.now().year
         }
-        val kind = if (isSingle) "Single" else "Album"
+        val kind = context.getString(if (isSingle) R.string.sweep_ui1_release_single else R.string.item_kind_album)
         return ArtistRelease(
-            label = if (recent) "New release" else "Latest release",
+            label = context.getString(if (recent) R.string.page_label_new_release else R.string.page_artist_latest_release),
             title = album.title,
             subtitle = listOfNotNull(
                 kind,
-                latest?.trackCount?.takeIf { matched != null && it > 1 }?.let { "$it songs" },
+                latest?.trackCount?.takeIf { matched != null && it > 1 }?.let {
+                    context.resources.getQuantityString(R.plurals.lib_song_count, it, it)
+                },
             ).joinToString(" · "),
             thumbnailUrl = album.thumbnail,
             dateLabel = date?.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))

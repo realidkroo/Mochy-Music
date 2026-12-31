@@ -186,10 +186,25 @@ fun TurntableArm(
                     val w = size.width.toFloat()
                     val pivot = Offset(w * PivotX, w * PivotY)
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    if (!onArm(down.position, pivot, angle.value, w, grabPx)) return@awaitEachGesture
+                    val arm = onArm(down.position, pivot, angle.value, w, grabPx)
+                    if (!arm && !isOnDisc(PlayerCoverStyle.TURNTABLE, Size(w, size.height.toFloat()), down.position)) return@awaitEachGesture
                     val player = currentConnection?.player ?: return@awaitEachGesture
                     val duration = player.duration.takeIf { it > 0 } ?: return@awaitEachGesture
-                    down.consume()
+                    val index = player.currentMediaItemIndex
+                    val start = angle.value
+                    val slop = viewConfiguration.touchSlop
+                    if (!arm) {
+                        // Keep taps and vertical sheet drags available over the record.
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                            if (!change.pressed || change.isConsumed) return@awaitEachGesture
+                            val delta = change.position - down.position
+                            if (delta.getDistance() < slop) continue
+                            if (abs(delta.x) <= abs(delta.y)) return@awaitEachGesture
+                            change.consume()
+                            break
+                        }
+                    } else down.consume()
                     dragging[0] = true
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     scope.launch { angle.stop() }
@@ -199,9 +214,11 @@ fun TurntableArm(
                     var lastTick = -1L
                     scrubMs.longValue = msFor(angle.value, duration)
 
-                    drag(down.id) { change ->
+                    val completed = drag(down.id) { change ->
                         change.consume()
-                        val next = (degreesOf(change.position, pivot) + grabbed).coerceIn(StartDegrees, EndDegrees)
+                        val raw = if (arm) degreesOf(change.position, pivot) + grabbed
+                            else start + (change.position.x - down.position.x) / w * (EndDegrees - StartDegrees)
+                        val next = raw.coerceIn(StartDegrees, EndDegrees)
                         scope.launch { angle.snapTo(next) }
                         val ms = msFor(next, duration)
                         scrubMs.longValue = ms
@@ -213,7 +230,9 @@ fun TurntableArm(
                         }
                     }
 
-                    player.seekTo(scrubMs.longValue.coerceIn(0L, duration))
+                    if (completed && player.currentMediaItemIndex == index && currentConnection?.player === player) {
+                        player.seekTo(scrubMs.longValue.coerceIn(0L, (duration - 1L).coerceAtLeast(0L)))
+                    }
                     dragging[0] = false
                     scope.launch {
                         delay(450)

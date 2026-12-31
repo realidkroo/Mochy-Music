@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clipboard labels -->
+    <string name="final_clipboard_streaming_link">Streaming link</string>
+    <string name="final_clipboard_room">Mochy room code</string>
+
+    <!-- Account import -->
+    <string name="final_account_getting_ready">Getting ready…</string>
+    <string name="final_account_reading_library">Reading your %1$s library…</string>
+    <string name="final_account_couldnt_read_library">Couldn\'t read your %1$s library.</string>
+    <string name="final_account_couldnt_read_library_generic">Couldn\'t read your library.</string>
+    <string name="final_account_reading_playlist">Reading \"%1$s\"</string>
+    <string name="final_account_signed_out_while_reading">%1$s signed you out while reading. Sign in again.</string>
+    <string name="final_account_couldnt_read_named">Couldn\'t read %1$s.</string>
+    <string name="final_account_couldnt_read_those_playlists">Couldn\'t read those playlists.</string>
+    <string name="final_account_couldnt_read_warning">Couldn\'t read: %1$s. The rest imports fine.</string>
+    <string name="final_account_couldnt_read_playlists_on">Couldn\'t read your playlists on %1$s.</string>
+    <string name="final_account_couldnt_read_playlists_generic">Couldn\'t read your playlists.</string>
+    <string name="final_account_couldnt_read_playlist_named">Couldn\'t read \"%1$s\".</string>
+    <string name="final_account_couldnt_read_playlist_on">Couldn\'t read \"%1$s\" on %2$s.</string>
+    <string name="final_account_couldnt_read_playlist_from">Couldn\'t read \"%1$s\" from %2$s.</string>
+    <string name="final_account_by_owner">by %1$s</string>
+    <string name="final_account_liked_songs">Liked Songs</string>
+
+    <!-- Sync status labels -->
+    <string name="final_sync_starting">Starting sync…</string>
+    <string name="final_sync_liked_songs">Syncing liked songs</string>
+    <string name="final_sync_library_songs">Syncing library songs</string>
+    <string name="final_sync_uploaded_songs">Syncing uploaded songs</string>
+    <string name="final_sync_liked_albums">Syncing liked albums</string>
+    <string name="final_sync_uploaded_albums">Syncing uploaded albums</string>
+    <string name="final_sync_artist_subs">Syncing artist subscriptions</string>
+    <string name="final_sync_playlists">Syncing playlists</string>
+    <string name="final_sync_youtube_history">Syncing YouTube history</string>
+    <string name="final_sync_clearing">Clearing synced content</string>
+
+    <!-- CSV and shared audio import -->
+    <string name="final_csv_no_songs_found">No songs found. Invalid file, or perhaps no song matches were found.</string>
+    <string name="final_shared_audio_import_failed">Couldn\'t import that</string>
+    <plurals name="final_shared_audio_imported">
+        <item quantity="one">Imported %1$d song to Mochy</item>
+        <item quantity="other">Imported %1$d songs to Mochy</item>
+    </plurals>
+
+    <!-- Bundled module zip checks -->
+    <string name="final_pack_bundled_not_found">File not found</string>
+    <string name="final_pack_bundled_too_big">It\'s bigger than 40 MB</string>
+    <string name="final_pack_bundled_not_zip">It isn\'t a readable zip</string>
+    <string name="final_pack_bundled_too_many_files">It has too many files</string>
+    <string name="final_pack_bundled_unsafe_path">It has an unsafe file path: %1$s</string>
+    <string name="final_pack_bundled_code_inside">It has code or another archive inside: %1$s</string>
+    <string name="final_pack_bundled_unpacks_too_big">It unpacks to more than 160 MB</string>
+    <string name="final_pack_bundled_manifest_too_big">Its manifest.json is too big</string>
+    <string name="final_pack_bundled_manifest_invalid">Its manifest.json isn\'t valid json</string>
+    <string name="final_pack_bundled_no_manifest">It has no manifest.json</string>
+    <string name="final_pack_bundled_brings_code">It brings code of its own, and a pack can only bring modules that live on the phone</string>
+    <string name="final_pack_bundled_brings_link">It brings a server link, and a pack can only bring modules that live on the phone</string>
+
+    <!-- Shader security checks -->
+    <string name="final_shader_empty">shader is empty</string>
+    <string name="final_shader_too_big">shader exceeds %1$d KB</string>
+    <string name="final_shader_control_chars">shader contains illegal control characters</string>
+    <string name="final_shader_directive">preprocessor directive not allowed in module shader</string>
+    <string name="final_shader_unbounded_while">unbounded while/do loop not allowed in module shader</string>
+    <string name="final_shader_too_many_loops">too many loops in module shader (max %1$d)</string>
+    <string name="final_shader_unbounded_for">unbounded for loop not allowed in module shader</string>
+    <string name="final_shader_loop_bound">for loop bound exceeds sandbox limit (%1$d)</string>
+    <string name="final_shader_too_many_samples">too many shader sample calls (max %1$d)</string>
+
+    <!-- Update size fallback -->
+    <string name="final_unknown_size">unknown size</string>
+
+    <!-- GL fallback and surface errors -->
+    <string name="final_gl_unavailable">OpenGL ES 3.0 isn\'t available on this device</string>
+    <string name="final_gl_compile_timeout">shader compile timed out</string>
+    <string name="final_gl_compile_failed">compile failed</string>
+    <string name="final_gl_link_failed">link failed</string>
+    <string name="final_surface_engine_error">engine error</string>
+
+    <!-- Player and home style labels -->
+    <string name="final_home_style_mochyy">Mochyy</string>
+    <string name="final_home_style_listen_now">Listen now</string>
+    <string name="final_playlist_style_flow">Flow</string>
+    <string name="final_playlist_style_minimal">Minimal</string>
+    <string name="final_player_style_flagship">Flagship</string>
+    <string name="final_player_style_ipod">iPod</string>
+    <string name="final_player_style_poster">Poster</string>
+    <string name="final_player_style_timeline">Timeline</string>
+    <string name="final_player_style_lyrics">Lyrics</string>
+    <string name="final_player_style_lyrics_stage">Lyrics stage</string>
+    <string name="final_player_style_bedside_clock">Bedside clock</string>
+    <string name="final_player_style_big_clock">Big clock</string>
+    <string name="final_player_style_bedside">Bedside</string>
+    <string name="final_player_style_module">Module</string>
+    <string name="final_bottom_bar_stack">Stack</string>
+
+    <!-- Safe app settings labels -->
+    <string name="final_safe_title_bottombar">Bottom bar glass</string>
+    <string name="final_safe_title_dynamictheme">Dynamic theme</string>
+    <string name="final_safe_title_playerstyle">Player style</string>
+    <string name="final_safe_title_homestyle">Home style</string>
+    <string name="final_safe_title_playliststyle">Playlist style</string>
+    <string name="final_safe_title_coverrounding">Cover rounding</string>
+    <string name="final_safe_title_playerbackground">Player background</string>
+    <string name="final_safe_title_flagshipbackground">Flagship background</string>
+    <string name="final_safe_title_animations">Animations</string>
+    <string name="final_safe_title_slimnavbar">Slim navigation bar</string>
+    <string name="final_safe_title_playernavbar">Nav bar on player</string>
+    <string name="final_safe_title_highrefreshrate">High refresh rate</string>
+    <string name="final_safe_title_lyricsglow">Lyrics glow</string>
+    <string name="final_safe_title_floatinglyrics">Floating lyrics bubble</string>
+    <string name="final_safe_title_carlyrics">Car lyrics</string>
+    <string name="final_safe_title_youtubebackground">YouTube video background</string>
+    <string name="final_safe_title_studioforvideos">Studio audio for music videos</string>
+    <string name="final_safe_title_autoloadmore">Auto load more</string>
+    <string name="final_safe_title_crossmixmode">Transition mode</string>
+    <string name="final_safe_title_hideupdatenotice">Hide update notice</string>
+    <string name="final_safe_title_lyricsorderoverride">Override lyrics sorting</string>
+    <string name="final_safe_title_showartistdescription">Artist description</string>
+    <string name="final_safe_title_showartistsubscribers">Artist subscriber count</string>
+    <string name="final_safe_title_showartistvideo">Artist banner motion</string>
+    <string name="final_safe_title_hiresoutput">Hi-res float output</string>
+
+    <string name="final_safe_desc_blur">Frosted glass and backdrop blur across the app</string>
+    <string name="final_safe_desc_progressiveblur">Smooth gradient blur fade on top and bottom chrome</string>
+    <string name="final_safe_desc_blurquality">Balance glass sharpness and performance</string>
+    <string name="final_safe_desc_blurstrength">Backdrop glass blur radius</string>
+    <string name="final_safe_desc_elementblur">Blur on lyric lines, transitions, and open menus</string>
+    <string name="final_safe_desc_bottombar">Frosted glass or active look module shader</string>
+    <string name="final_safe_desc_pureblack">True AMOLED black surfaces</string>
+    <string name="final_safe_desc_dynamictheme">Tint the app from the current cover art</string>
+    <string name="final_safe_desc_playerstyle">Choose the full player layout</string>
+    <string name="final_safe_desc_homestyle">Top layout of the Home tab</string>
+    <string name="final_safe_desc_playliststyle">Header layout for playlists and albums</string>
+    <string name="final_safe_desc_coverrounding">Corner radius on album art</string>
+    <string name="final_safe_desc_playerbackground">Backdrop style behind controls</string>
+    <string name="final_safe_desc_flagshipbackground">Backdrop style for the Flagship player</string>
+    <string name="final_safe_desc_animations">UI motion and smooth transitions</string>
+    <string name="final_safe_desc_animationspeed">Scale transition duration</string>
+    <string name="final_safe_desc_slimnavbar">Compact bottom tab pill</string>
+    <string name="final_safe_desc_playerstatusbar">Show status bar over the open player</string>
+    <string name="final_safe_desc_playernavbar">Show system navigation bar under the open player</string>
+    <string name="final_safe_desc_swipedownanywhere">Pull down anywhere on the player to dismiss</string>
+    <string name="final_safe_desc_swipeupfollows">Drag the mini player smoothly with your thumb</string>
+    <string name="final_safe_desc_highrefreshrate">Use 90/120 Hz during smooth player animations</string>
+    <string name="final_safe_desc_lyricsmotion">How the active line animates</string>
+    <string name="final_safe_desc_lyricsbloom">Extra soft glow pass on active lyrics</string>
+    <string name="final_safe_desc_lyricssoftlight">Softly tint inactive lyrics with cover tones</string>
+    <string name="final_safe_desc_lyricsglow">Glow highlight on sung words</string>
+    <string name="final_safe_desc_lyricstextsize">Base lyric line size</string>
+    <string name="final_safe_desc_lyricslinespacing">Vertical space between lyric lines</string>
+    <string name="final_safe_desc_floatinglyrics">Show synced lyrics over other apps</string>
+    <string name="final_safe_desc_carlyrics">Show sung lyric line on Android Auto</string>
+    <string name="final_safe_desc_romanizeasmain">Show romanised text as the primary lyric line</string>
+    <string name="final_safe_desc_translatelyrics">Show translated lines below lyrics</string>
+    <string name="final_safe_desc_youtubecaptiontranslation">Use uploaded YouTube caption translations</string>
+    <string name="final_safe_desc_synclyricstovideo">Align lyric timestamps with video intros</string>
+    <string name="final_safe_desc_formatbadge">Show codec badge beside the song title</string>
+    <string name="final_safe_desc_formatsamplerate">Include sample rate in the format badge</string>
+    <string name="final_safe_desc_animatedcanvas">Looping artwork motion on the player</string>
+    <string name="final_safe_desc_canvaswifionly">Only stream animated covers over Wi-Fi</string>
+    <string name="final_safe_desc_canvasbestquality">Prefer highest resolution motion covers</string>
+    <string name="final_safe_desc_youtubebackground">Show matching YouTube video behind the player</string>
+    <string name="final_safe_desc_disablevideoautoplay">Keep music videos on cover art instead of autoplaying</string>
+    <string name="final_safe_desc_studioforvideos">Prefer studio upload over music video audio</string>
+    <string name="final_safe_desc_videoquality">Preferred resolution for music videos</string>
+    <string name="final_safe_desc_skipsilence">Trim quiet gaps during playback</string>
+    <string name="final_safe_desc_audionormalization">Balance loudness across songs</string>
+    <string name="final_safe_desc_persistentqueue">Restore queue and track on relaunch</string>
+    <string name="final_safe_desc_persistentshuffle">Keep shuffle enabled across new queues</string>
+    <string name="final_safe_desc_autoloadmore">Continue radio when the queue ends</string>
+    <string name="final_safe_desc_mixwithotherapps">Don\'t pause when other apps play sound</string>
+    <string name="final_safe_desc_resumeonbluetooth">Auto-play when headphones connect</string>
+    <string name="final_safe_desc_pauseonmute">Pause music when media volume hits zero</string>
+    <string name="final_safe_desc_keepplayingwhenclosed">Continue playback after swiping app away</string>
+    <string name="final_safe_desc_dontskiponfailure">Stay on track instead of skipping failed streams</string>
+    <string name="final_safe_desc_keepscreenon">Prevent sleep while the player is open</string>
+    <string name="final_safe_desc_crossmixmode">Crossmix or crossfade between tracks</string>
+    <string name="final_safe_desc_skipblend">Smoothly crossfade manual next/previous skips</string>
+    <string name="final_safe_desc_offlinemode">Play only downloaded and cached tracks</string>
+    <string name="final_safe_desc_datasaver">Use lighter audio and pause video/canvas</string>
+    <string name="final_safe_desc_datasavermobileonly">Only activate data saver on cellular networks</string>
+    <string name="final_safe_desc_hideexplicit">Filter explicit songs from browse and artists</string>
+    <string name="final_safe_desc_hidevideosongs">Filter music videos from artist shelves</string>
+    <string name="final_safe_desc_albumsfromlikedsongs">Show albums of liked tracks in Library</string>
+    <string name="final_safe_desc_localautometadata">Match local files with artwork and lyrics</string>
+    <string name="final_safe_desc_hideupdatenotice">Suppress update banner popups</string>
+    <string name="final_safe_desc_pausesearchhistory">Stop recording new searches</string>
+    <string name="final_safe_desc_pauselistenhistory">Stop recording listening history</string>
+    <string name="final_safe_desc_lyricsorderoverride">Strictly follow provider order</string>
+    <string name="final_safe_desc_showartistdescription">Show artist bio on artist pages</string>
+    <string name="final_safe_desc_showartistsubscribers">Show subscriber counts on artist pages</string>
+    <string name="final_safe_desc_showmonthlylisteners">Show monthly listener counts</string>
+    <string name="final_safe_desc_showartistvideo">Play editorial motion on artist banners</string>
+    <string name="final_safe_desc_audioquality">Preferred streaming tier</string>
+    <string name="final_safe_desc_downloadquality">Quality for YouTube downloads</string>
+    <string name="final_safe_desc_preferusbdac">Route playback to a connected USB DAC</string>
+    <string name="final_safe_desc_hiresoutput">Keep 24-bit precision on supported outputs</string>
+    <string name="final_safe_desc_hifiresampler">Use high-quality sinc resampling</string>
+    <string name="final_safe_desc_spatialaudio">Enable spatial audio processing</string>
+    <string name="final_safe_desc_musichaptics">Tactile vibration synced to playback</string>
+
+    <string name="final_safe_opt_frosted">Frosted</string>
+    <string name="final_safe_opt_2160p">2160p</string>
+    <string name="final_safe_opt_1440p">1440p</string>
+    <string name="final_safe_opt_1080p">1080p</string>
+    <string name="final_safe_opt_720p">720p</string>
+    <string name="final_safe_opt_480p">480p</string>
+    <string name="final_safe_opt_360p">360p</string>
+    <string name="final_safe_opt_dolby_atmos">Dolby Atmos</string>
+
+    <!-- Module account status labels -->
+    <string name="final_no_account_needed">No account needed</string>
+    <string name="final_server_reachable">server reachable</string>
+    <string name="final_servers_reachable_count">%1$d of %2$d servers reachable</string>
+
+    <!-- Remaining settings search aliases -->
+    <string name="final_settings_search_preload_whole_mobile">Whole song on mobile data</string>
+    <string name="final_settings_search_preload_ahead_mobile">Songs ahead on mobile data</string>
+    <string name="final_settings_search_preload_seconds_mobile">Seconds on mobile data</string>
+    <string name="final_settings_search_provider_order">Provider order</string>
+    <string name="final_settings_search_page_module_manager">Module Manager</string>
+</resources>

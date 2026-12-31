@@ -27,7 +27,7 @@ class CustomDownloadManager {
                 val fileLength = connection.contentLengthLong
                 if (fileLength > ApkVerifier.MaxApkBytes) {
                     connection.disconnect()
-                    withContext(Dispatchers.Main) { onError("Update file exceeds maximum allowed size") }
+                    withContext(Dispatchers.Main) { onError(context.getString(R.string.s3_update_file_too_big)) }
                     return@launch
                 }
 
@@ -50,7 +50,7 @@ class CustomDownloadManager {
                                 totalBytesRead += bytesRead
                                 if (totalBytesRead > ApkVerifier.MaxApkBytes) {
                                     outputFile.delete()
-                                    withContext(Dispatchers.Main) { onError("Update file exceeded maximum allowed size") }
+                                    withContext(Dispatchers.Main) { onError(context.getString(R.string.s3_update_file_exceeded_max)) }
                                     return@launch
                                 }
                                 outputStream.write(buffer, 0, bytesRead)
@@ -71,7 +71,7 @@ class CustomDownloadManager {
 
                 if (!ApkVerifier.verifyUpdateApk(context, outputFile)) {
                     outputFile.delete()
-                    withContext(Dispatchers.Main) { onError("Update APK signature verification failed") }
+                    withContext(Dispatchers.Main) { onError(context.getString(R.string.s3_update_apk_signature_failed)) }
                     return@launch
                 }
 

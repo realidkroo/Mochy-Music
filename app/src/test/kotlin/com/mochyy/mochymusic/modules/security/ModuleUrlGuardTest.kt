@@ -26,8 +26,17 @@ class ModuleUrlGuardTest {
         matched = MatchedTrack(id = "1", title = "song", artist = "artist", album = null, durationMs = null, confidence = 1f),
     )
 
+    @org.junit.After
+    fun resetHttp() {
+        ModuleNetworkAccess.httpAllowed = false
+    }
+
     @Test
     fun publicModulesStayOffTheLan() {
+        assertFalse(ModuleUrlGuard.isSafeRemoteUrl("http://music.example.org"))
+        assertFalse(ModuleUrlGuard.isSafeRemoteUrl("http://192.168.1.20:8080/", reach = Reach.LocalNetwork))
+        ModuleNetworkAccess.httpAllowed = true
+        assertFalse(ModuleUrlGuard.isSafeRemoteUrl("http://music.example.org"))
         assertTrue(ModuleUrlGuard.isSafeRemoteUrl("https://amp-api.music.apple.com/v1/catalog"))
         assertFalse(ModuleUrlGuard.isSafeRemoteUrl("http://192.168.1.20:8080/"))
         assertFalse(ModuleUrlGuard.isSafeRemoteUrl("http://100.101.102.103/"))
@@ -37,6 +46,7 @@ class ModuleUrlGuardTest {
 
     @Test
     fun localModulesReachTheLanAndTailscaleButNeverThisPhone() {
+        ModuleNetworkAccess.httpAllowed = true
         assertTrue(ModuleUrlGuard.isSafeRemoteUrl("http://192.168.1.20:8080/", reach = Reach.LocalNetwork))
         assertTrue(ModuleUrlGuard.isSafeRemoteUrl("http://100.101.102.103:10020/", reach = Reach.LocalNetwork))
         assertTrue(ModuleUrlGuard.isSafeRemoteUrl("http://nas.local/", reach = Reach.LocalNetwork))
@@ -74,6 +84,7 @@ class ModuleUrlGuardTest {
 
     @Test
     fun lanSegmentsNeedLocalNetworkAccess() {
+        ModuleNetworkAccess.httpAllowed = true
         val playlist = hls("#EXTM3U", "#EXTINF:10.0,", "http://100.80.1.2:20020/seg1.ts")
         assertNull(ModuleUrlGuard.sanitizeStream(stream(playlist)))
         assertNotNull(ModuleUrlGuard.sanitizeStream(stream(playlist), Reach.LocalNetwork))

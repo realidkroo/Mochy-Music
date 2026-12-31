@@ -13,4 +13,5 @@
     <string name="builtin_module_account_region">De tu cuenta</string>
     <string name="builtin_module_account_region_description">Busca en el catálogo del país de tu cuenta de Apple</string>
     <string name="builtin_module_region_description">Busca en el catálogo de %1$s.</string>
+    <string name="builtin_module_spotify_description">Conecta tu cuenta de Spotify para listas de reproducción, álbumes guardados, historial de reproducción, copiar enlaces y Canvas</string>
 </resources>

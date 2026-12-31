@@ -199,7 +199,7 @@ private fun failureMessage(context: Context, failure: ResolveFailure, target: St
 
 private fun copyLink(context: Context, link: String) {
     val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(ClipData.newPlainText("Streaming link", link))
+    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.final_clipboard_streaming_link), link))
 }
 
 private fun openLink(context: Context, link: String) {

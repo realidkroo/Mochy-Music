@@ -1,0 +1,35 @@
+<resources>
+    <string name="module_domains">Network access to %1$s</string>
+    <string name="module_key_change">The signing key changed. Only continue if you trust the new fingerprint.\n%1$s</string>
+    <string name="module_search_failed">This provider could not load results.</string>
+    <string name="module_upgraded">Now playing %1$s from %2$s</string>
+    <string name="module_traffic">Recent network activity</string>
+    <string name="module_traffic_empty">No requests recorded this session</string>
+    <string name="module_support_title">Support %1$s</string>
+    <string name="module_support_visit">Visit %1$s</string>
+    <string name="module_support_mute">Stop reminders</string>
+    <string name="module_support_later">Maybe later</string>
+    <string name="module_review_needed">Review this module’s new permissions before updating.</string>
+    <string name="module_auto_web">Automatically apply approved updates</string>
+    <string name="module_network_permissions">Allowed websites</string>
+    <string name="module_allow_host">Allow access to %1$s?</string>
+    <string name="module_allow_host_detail">%1$s could send your searches, song details and module settings to %2$s. Only allow a website you recognize. You can turn this off here later.</string>
+    <string name="module_approve_host">Allow this website</string>
+    <string name="module_script_isolated">Runs in an isolated Android process. Access to Mochy files and native libraries is blocked.</string>
+    <string name="module_script_cert">Author certificate\n%1$s</string>
+    <string name="module_no_network">No websites approved. You can review blocked HTTPS requests on the module page.</string>
+    <string name="module_script_incompatible">This ZIP cannot run in isolation. It needs a unique module ID, exact website names and compatible Android code without native libraries or audio effects.</string>
+    <string name="module_unsigned_hash">Unverified file · SHA-256\n%1$s</string>
+    <string name="module_identity_change">The signing key or unsigned file has changed. Check the fingerprint with the developer before continuing.</string>
+    <string name="module_untrusted_detail">%1$s runs in isolation. It can share data you enter and details about your listening with approved websites. Never enter your Mochy password.</string>
+    <string name="module_continue">Continue</string>
+    <string name="module_accept_risk">accept risk</string>
+    <string name="module_allow_scripts">allow scripts</string>
+    <string name="module_grant_week">Allow untrusted scripts for one week? After that, Mochy stops running them until you allow them again.</string>
+    <string name="module_grant_ongoing">Allow untrusted scripts until you turn this off in Security &amp; privacy? Previously approved scripts can run again.</string>
+    <string name="module_kind">Module kind</string>
+    <string name="module_requested_access">Requested websites</string>
+    <string name="module_more_hosts">+ %1$d more</string>
+    <string name="module_review_add">Do you want to add this module?</string>
+    <string name="module_review_update">Update this module?</string>
+</resources>

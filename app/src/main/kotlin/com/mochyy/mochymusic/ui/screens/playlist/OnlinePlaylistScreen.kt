@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.playlist
 
+import com.mochyy.mochymusic.models.toMediaMetadata
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -30,6 +31,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -79,6 +83,8 @@ import com.mochyy.mochymusic.ui.component.detail.FeaturedArtistsRow
 import com.mochyy.mochymusic.ui.component.detail.PlaylistDetailScaffold
 import com.mochyy.mochymusic.ui.component.detail.PlaylistEndOfLine
 import com.mochyy.mochymusic.ui.component.detail.PlaylistHeader
+import com.mochyy.mochymusic.ui.component.detail.PlaylistSortControl
+import com.mochyy.mochymusic.constants.PlaylistSongSortType
 import com.mochyy.mochymusic.ui.component.detail.PlaylistSearchBar
 import com.mochyy.mochymusic.ui.component.detail.PlaylistSectionTitle
 import com.mochyy.mochymusic.ui.component.detail.PlaylistTrackBones
@@ -122,7 +128,25 @@ fun OnlinePlaylistScreen(
     val queueTitleState = playerConnection.queueTitle.collectAsState()
 
     val playlist by viewModel.playlist.collectAsState()
-    val songs by viewModel.playlistSongs.collectAsState()
+    val sourceSongs by viewModel.playlistSongs.collectAsState()
+    var sort by rememberSaveable { mutableStateOf(PlaylistSongSortType.CUSTOM) }
+    var descending by rememberSaveable { mutableStateOf(false) }
+    val songs by produceState(sourceSongs, sourceSongs, sort, descending) {
+        // Keep the current visible order until the new sort is ready.
+        val input = sourceSongs
+        val order = sort
+        val reversed = descending
+        value = withContext(Dispatchers.Default) {
+            val ordered = when (order) {
+                PlaylistSongSortType.NAME -> input.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+                PlaylistSongSortType.ARTIST -> input.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.artists.firstOrNull()?.name.orEmpty() })
+                PlaylistSongSortType.ALBUM -> input.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.album?.name.orEmpty() })
+                PlaylistSongSortType.DURATION -> input.sortedBy { it.duration }
+                else -> input
+            }
+            if (reversed && order != PlaylistSongSortType.CUSTOM) ordered.asReversed() else ordered
+        }
+    }
     val dbPlaylist by viewModel.dbPlaylist.collectAsState()
     val relatedItems by viewModel.relatedItems.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
@@ -272,6 +296,17 @@ fun OnlinePlaylistScreen(
                 val isThisQueue = queueTitleState.value == currentPlaylist.title
                 val isEditableRemote = currentPlaylist.id == "LM" || currentPlaylist.isEditable
                 PlaylistHeader(
+                    sortControl = {
+                        PlaylistSortControl(
+                            current = sort, descending = descending,
+                            options = listOf(PlaylistSongSortType.CUSTOM, PlaylistSongSortType.NAME,
+                                PlaylistSongSortType.ARTIST, PlaylistSongSortType.ALBUM, PlaylistSongSortType.DURATION),
+                            label = { stringResource(playlistSortLabel(it)) },
+                            onSelect = { sort = it },
+                            onToggleDirection = { descending = !descending },
+                            showDirection = { it != PlaylistSongSortType.CUSTOM },
+                        )
+                    },
                     onSearchClick = { isSearching = true },
                     title = currentPlaylist.title,
                     creators = listOfNotNull(
@@ -305,7 +340,7 @@ fun OnlinePlaylistScreen(
                     },
                     isSaved = if (isEditableRemote) null else dbPlaylist?.playlist?.bookmarkedAt != null,
                     onSaveClick = {
-                        database.toggleSavedPlaylist(currentPlaylist, dbPlaylist, songs, coroutineScope)
+                        database.toggleSavedPlaylist(currentPlaylist, dbPlaylist, sourceSongs, coroutineScope)
                     },
                 )
             }
@@ -334,6 +369,7 @@ fun OnlinePlaylistScreen(
                 PlaylistTrackRow(
                     thumbnailUrl = songItem.thumbnail,
                     songId = songItem.id,
+                    metadata = { songItem.toMediaMetadata() },
                     title = songItem.title,
                     subtitle = subtitle,
                     isActive = active,

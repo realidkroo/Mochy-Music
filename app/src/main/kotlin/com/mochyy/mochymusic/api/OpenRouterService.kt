@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.api
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -42,12 +44,12 @@ object OpenRouterService {
         var currentAttempt = 0
 
         if (text.isBlank()) {
-            return@withContext Result.failure(Exception("Input text is empty"))
+            return@withContext Result.failure(Exception(App.string(R.string.s3_translate_input_empty)))
         }
 
         val resolvedUrl = baseUrl.trim().ifBlank { "https://openrouter.ai/api/v1/chat/completions" }.toHttpUrlOrNull()
         if (resolvedUrl == null || !TranslationProviders.allowsUrl(resolvedUrl)) {
-            return@withContext Result.failure(Exception("The API address must use HTTPS (plain http only works for your own computer or home network)"))
+            return@withContext Result.failure(Exception(App.string(R.string.s3_translate_https_required)))
         }
 
         val lines = text.lines()
@@ -175,7 +177,7 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
                     } catch (e: Exception) {
                         "HTTP ${response.code}: ${response.message}"
                     }
-                    return@withContext Result.failure(Exception("Translation failed: $errorMsg"))
+                    return@withContext Result.failure(Exception(App.string(R.string.s3_translate_failed_reason, errorMsg)))
                 }
 
                 if (responseBody == null) {
@@ -249,6 +251,6 @@ Output MUST be a JSON array with EXACTLY $lineCount strings."""
             currentAttempt++
             kotlinx.coroutines.delay(1000L * currentAttempt)
         }
-        return@withContext Result.failure(Exception("Max retries exceeded"))
+        return@withContext Result.failure(Exception(App.string(R.string.s3_translate_max_retries)))
     }
 }

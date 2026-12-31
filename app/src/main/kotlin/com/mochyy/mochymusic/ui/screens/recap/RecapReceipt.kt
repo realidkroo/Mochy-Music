@@ -307,11 +307,15 @@ internal fun RecapReceiptPaper(
         Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                text = "TOTAL",
+                text = stringResource(R.string.s3_receipt_total),
                 style = ReceiptMonoStyle.copy(textAlign = TextAlign.Start, fontWeight = FontWeight.Bold),
             )
             Text(
-                text = "${formatNumber(totalMinutes)} MIN · ${formatHoursMinutes(data.stats.totalMs)}",
+                text = stringResource(
+                    R.string.s3_receipt_minutes_total,
+                    formatNumber(totalMinutes),
+                    formatHoursMinutes(data.stats.totalMs),
+                ),
                 style = ReceiptMonoStyle.copy(textAlign = TextAlign.End, fontWeight = FontWeight.Bold),
             )
         }

@@ -31,8 +31,9 @@ import androidx.compose.ui.unit.lerp
 import com.mochyy.mochymusic.LocalGlassState
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.modules.skin.LookPlace
+import com.mochyy.mochymusic.modules.skin.SkinMiniPill
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -47,8 +48,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.media3.common.Player
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.Screens
 import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.LookShapes
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 
 // where the mini player's pill sits across the screen, and whether the wide bar's one glass already lies under it
@@ -62,7 +66,37 @@ class MiniPillFrame(
     val withPrevious: Boolean,
     // how tall the pill is: the phone's 64dp, or the wide bar's, which shrinks on a short screen
     val height: Dp = NavBarHeight,
+    // which of a look's mini players goes in it, and the room that one wants before the cover
+    val place: LookPlace = LookPlace.Phone,
+    val lead: Dp = 0.dp,
 )
+
+// how far the side bars and the camera cutout reach in, and the room left between them
+@Immutable
+data class ChromeRoom(val start: Dp, val end: Dp, val width: Dp)
+
+@Composable
+fun rememberChromeRoom(): ChromeRoom {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val sides = WindowInsets.stableSystemBars.union(WindowInsets.displayCutout)
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width
+    return with(density) {
+        val start = sides.getLeft(density, direction).toDp()
+        val end = sides.getRight(density, direction).toDp()
+        ChromeRoom(start, end, (window.toDp() - start - end).coerceAtLeast(0.dp))
+    }
+}
+
+// the pill of a look's own mini player on a wide window, centred in what [beside] leaves of it and as wide as it is with [narrowest] taken
+fun lookMiniFrame(pill: SkinMiniPill, place: LookPlace, room: ChromeRoom, beside: Dp, narrowest: Dp = beside): MiniPillFrame {
+    val narrow = (room.width - narrowest).coerceAtLeast(0.dp)
+    val side = (room.width - beside - (narrow - pill.sideIn(narrow) * 2)) / 2
+    return MiniPillFrame(
+        start = room.start + beside + side, end = room.end + side,
+        merged = false, withPrevious = false, height = pill.height, place = place, lead = pill.lead,
+    )
+}
 
 // the phone's mini player: the full width less 24dp each side, in its own glass
 val PhoneMiniPill = MiniPillFrame(start = 24.dp, end = 24.dp, merged = false, withPrevious = false)
@@ -181,7 +215,7 @@ fun WideBarBackground(
                 .clip(NavBarShape)
                 .drawWithContent {
                     drawContent()
-                    if (moduleGlass?.outline != false) drawChromeOutline(Offset.Zero, size, cornerRadius = size.height / 2f)
+                    if (moduleGlass?.outline != false) drawChromeOutline(Offset.Zero, size, cornerRadius = LookShapes.pill(size.height))
                 },
         ) {
             FrostedChromeGlass(
@@ -208,6 +242,8 @@ fun WideBarTabs(
     modifier: Modifier = Modifier,
     // a second quick tap on Search: straight into typing
     onSearchDoubleTap: (() -> Unit)? = null,
+    // applied only to the tabs' own row so it never intercepts touches meant for the mini player beside it
+    rowModifier: Modifier = Modifier,
 ) {
     val selectedIndex = navigationItems.indexOfFirst { it.route == selectedTabRoute }
     val pill = rememberNavPill(selectedIndex)
@@ -217,6 +253,7 @@ fun WideBarTabs(
                 .offset { IntOffset(lerp(bar.tabsAloneStart, bar.tabsStart, withPlayer()).roundToPx(), bar.pillGap.roundToPx()) }
                 .width(bar.tabsWidth)
                 .height(bar.height)
+                .then(rowModifier)
                 .padding(horizontal = NavRowPadding)
                 // the wide bar's tabs sit apart from its glass, so mochy draws this pill even when the look's glass draws the nav bar's
                 .navHighlight(pill, navigationItems.size)
@@ -245,6 +282,8 @@ fun WideBarExtras(
     // with the player away the toggles aren't there at all: faded out they still sat on the last tabs and took their taps
     shown: Boolean,
     modifier: Modifier = Modifier,
+    // applied only to the toggles' own row so it never intercepts touches meant for the tabs or mini player beside it
+    rowModifier: Modifier = Modifier,
 ) {
     if (!shown) return
     val connection = LocalPlayerConnection.current ?: return
@@ -257,6 +296,7 @@ fun WideBarExtras(
                 .offset { IntOffset(lerp(bar.tabsAloneStart + bar.tabsWidth - bar.extrasWidth, bar.extrasStart, withPlayer()).roundToPx(), bar.pillGap.roundToPx()) }
                 .width(bar.extrasWidth)
                 .height(bar.height)
+                .then(rowModifier)
                 .padding(end = NavRowPadding)
                 .graphicsLayer { alpha = ((withPlayer() - 0.4f) / 0.6f).coerceIn(0f, 1f) },
             verticalAlignment = Alignment.CenterVertically,
@@ -282,7 +322,7 @@ fun WideBarExtras(
 private fun RowScope.WideBarToggle(icon: Int, on: Boolean, label: String, onClick: () -> Unit) {
     val haptics = LocalMochyHaptics.current
     val interaction = remember { MutableInteractionSource() }
-    val lit by animateFloatAsState(if (on) 1f else 0f, tween(200), label = "wideBarToggle")
+    val lit by animateFloatAsState(if (on) 1f else 0f, MotionGroup.BARS.tween(200), label = "wideBarToggle")
     Box(
         modifier = Modifier
             .weight(1f)

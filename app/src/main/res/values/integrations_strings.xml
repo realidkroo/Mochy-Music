@@ -13,6 +13,12 @@
     <string name="yt_integration_synced_ago">Last synced %1$s</string>
     <string name="yt_integration_never_synced">Not synced yet</string>
     <string name="yt_integration_pending_badge">%1$d queued</string>
+    <string name="yt_account_free">free account</string>
+    <string name="yt_account_premium">premium account</string>
+    <string name="yt_accounts_title">Accounts</string>
+    <string name="yt_accounts_none">YouTube didn\'t list any other accounts for this login.</string>
+    <string name="yt_accounts_switch_cd">Switch account</string>
+    <string name="yt_accounts_current_cd">Signed in</string>
     <string name="yt_integration_hold_title">Automatic sync is paused</string>
     <string name="yt_integration_hold_desc">Paused after undoing a sync so your changes stay untouched. Resume whenever you\'re ready.</string>
     <string name="yt_integration_hold_resume">Resume sync</string>

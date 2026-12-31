@@ -17,15 +17,20 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.SongSortType
 import com.mochyy.mochymusic.db.entities.Album
 import com.mochyy.mochymusic.db.entities.Playlist
+import com.mochyy.mochymusic.db.entities.Song
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.modules.security.SecretGuard
+import com.mochyy.mochymusic.ui.screens.library.localFolderName
 import com.mochyy.mochymusic.utils.ArtistHeader
 import com.mochyy.mochymusic.viewmodels.AlbumViewModel
 import com.mochyy.mochymusic.viewmodels.ArtistViewModel
 import com.mochyy.mochymusic.viewmodels.AutoPlaylistViewModel
 import com.mochyy.mochymusic.viewmodels.CachePlaylistViewModel
 import com.mochyy.mochymusic.viewmodels.HistoryViewModel
+import com.mochyy.mochymusic.viewmodels.LibraryImportedViewModel
+import com.mochyy.mochymusic.viewmodels.LocalFolderViewModel
+import com.mochyy.mochymusic.viewmodels.LocalGenreViewModel
 import com.mochyy.mochymusic.viewmodels.LocalPlaylistViewModel
 import com.mochyy.mochymusic.viewmodels.OnlinePlaylistViewModel
 import com.mochyy.mochymusic.viewmodels.TopPlaylistViewModel
@@ -108,9 +113,10 @@ class PageSubject(
 /** the subject for a page taking over [name], loaded the way mochy's own page for it loads */
 @Composable
 internal fun rememberPageSubject(name: String, entry: NavBackStackEntry): PageSubject {
-    val args = remember(entry) {
-        val bundle = entry.arguments ?: return@remember emptyMap()
-        bundle.keySet().filter { !it.startsWith("android-support") }.mapNotNull { key -> bundle.getString(key)?.let { key to it } }.toMap()
+    val args = remember(entry, name) {
+        val bundle = entry.arguments ?: return@remember mapOf(RouteArg to name)
+        // the page's own route rides along, so a list knows which of the library's it stands in for
+        bundle.keySet().filter { !it.startsWith("android-support") }.mapNotNull { key -> bundle.getString(key)?.let { key to it } }.toMap() + (RouteArg to name)
     }
     return when (name) {
         "local_playlist" -> localPlaylist(args)
@@ -122,6 +128,9 @@ internal fun rememberPageSubject(name: String, entry: NavBackStackEntry): PageSu
         "cache_playlist" -> cachePlaylist(args)
         "history" -> historySubject(args)
         "library", "library/songs" -> librarySubject(args)
+        "local_folder" -> localFolder(args)
+        "local_genre" -> localGenre(args)
+        "library/imported" -> imported(args)
         else -> PageSubject("", "", null, emptyList(), args)
     }
 }
@@ -306,6 +315,39 @@ private fun librarySubject(args: Map<String, String>): PageSubject {
     val subtitle = pluralStringResource(R.plurals.n_song, songs.size, songs.size)
     return remember(title, subtitle, songs, args) {
         PageSubject(title, subtitle, songs.firstOrNull()?.thumbnailUrl, songs, args)
+    }
+}
+
+@Composable
+private fun localFolder(args: Map<String, String>): PageSubject {
+    val viewModel: LocalFolderViewModel = hiltViewModel()
+    val state by viewModel.state.collectAsState()
+    val rows = state?.page?.allSongs.orEmpty()
+    val title = localFolderName(viewModel.path, viewModel.path.trimEnd('/').substringAfterLast('/'))
+    return songSubject(title, rows, args)
+}
+
+@Composable
+private fun localGenre(args: Map<String, String>): PageSubject {
+    val viewModel: LocalGenreViewModel = hiltViewModel()
+    val rows by viewModel.songs.collectAsState()
+    return songSubject(viewModel.name.replaceFirstChar { it.uppercase() }, rows.orEmpty(), args)
+}
+
+@Composable
+private fun imported(args: Map<String, String>): PageSubject {
+    val viewModel: LibraryImportedViewModel = hiltViewModel()
+    val rows by viewModel.songs.collectAsState()
+    return songSubject(viewModel.source?.label ?: stringResource(R.string.library_tab_imported), rows, args)
+}
+
+// a plain list of songs with a name, its picture the first cover in it
+@Composable
+private fun songSubject(title: String, rows: List<Song>, args: Map<String, String>): PageSubject {
+    val songs = rememberMetadata(rows) { list -> list.map { it.toMediaMetadata() } }
+    val subtitle = pluralStringResource(R.plurals.n_song, songs.size, songs.size)
+    return remember(title, subtitle, songs, args) {
+        PageSubject(title, subtitle, songs.firstNotNullOfOrNull { it.thumbnailUrl }, songs, args)
     }
 }
 

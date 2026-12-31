@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.screens.library
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -40,6 +39,7 @@ import com.mochyy.mochymusic.ui.component.CreatePlaylistDialog
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.SheetPillButton
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import com.mochyy.mochymusic.viewmodels.LibraryImportViewModel
 import kotlinx.coroutines.flow.StateFlow
@@ -165,10 +165,19 @@ private fun TransferRow(item: TransferItem) {
     }
 }
 
-/** Stops the downloads still going. Greyed out once nothing is left to stop. */
+/** Retry only failed songs once automatic recovery has finished. */
 @Composable
 private fun CancelDownloadsButton(batchFlow: StateFlow<TransferBatch>, onCancel: () -> Unit) {
     val batch by batchFlow.collectAsState()
+    if (!batch.isRunning && batch.items.any { it.state == TransferState.Failed }) {
+        val util = com.mochyy.mochymusic.LocalDownloadUtil.current
+        SheetPillButton(
+            text = stringResource(R.string.retry),
+            enabled = !com.mochyy.mochymusic.utils.OfflineMode.isOn,
+            onClick = { util.retryFailures(batch) },
+        )
+        return
+    }
     SheetPillButton(
         text = stringResource(R.string.lib_transfer_cancel_all),
         enabled = batch.isRunning,

@@ -116,16 +116,16 @@ object ArtistVideos {
     private fun isVideo(item: SongItem) = item.musicVideoType in VideoTypes
 
     private fun cleanTitle(title: String, artist: String): String {
-        // "NewJeans (뉴진스) - Title" / "HINDIA | Title": the subtitle already names them
+        // "NewJeans (뉴진스) - Title" / "HINDIA | Title": the subtitle already names them, dashes stay escapes so they can't turn into a backwards range
         val leadingArtist = Regex(
-            "^\\s*${Regex.escape(artist)}(\\s*[(\\[][^)\\]]*[)\\]])?\\s*[-–—|:]\\s*",
+            "^\\s*${Regex.escape(artist)}(\\s*[(\\[][^)\\]]*[)\\]])?\\s*[-\u2013\u2014|:]\\s*",
             RegexOption.IGNORE_CASE,
         )
         val cleaned = title
             .replace(leadingArtist, "")
             .replace(VideoTags, "")
             .replace(Regex("\\s{2,}"), " ")
-            .trim(' ', '-', '–', '—', '|', ':')
+            .trim(' ', '-', '\u2013', '\u2014', '|', ':')
         return cleaned.ifEmpty { title }
     }
 }

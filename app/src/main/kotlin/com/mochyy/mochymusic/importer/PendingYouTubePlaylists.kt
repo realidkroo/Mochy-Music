@@ -8,17 +8,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/**
- * Durable offline queue and remote-state memory for native two-way YouTube Music playlist sync.
- *
- * Tracks:
- * - pending local playlist creations (retries mirroring to YouTube on next sync),
- * - pending local playlist deletions / unsaves (pushed before pulling so deleted playlists never resurrect),
- * - pending local renames (pushed before pulling so YouTube's old title never overwrites local edits),
- * - pending track reorders,
- * - last-seen remote playlist IDs (guards against short/hiccup reads wiping local playlists),
- * - lightweight metadata fingerprints per browseId so unchanged playlists skip deep song-list fetches during auto-sync.
- */
+
 object PendingYouTubePlaylists {
 
     private const val FILE_NAME = "yt_pending_playlists.json"

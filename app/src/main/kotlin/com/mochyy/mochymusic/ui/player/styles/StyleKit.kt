@@ -168,14 +168,15 @@ fun LivePosition.withLyricsOffset(): LivePosition {
     return remember(this, connection) { shifted { connection.lyricsOffsetMs.value.toLong() } }
 }
 
-// when not animated like a selector card's preview it follows the player's own updates and not every frame, followed in an effect since reading them in composition rebuilt the style 15 times a second, and a collapsed style's clock waits for it to open again
+// Static previews need no clock. Non-animated live layouts still follow player progress.
 @Composable
-fun rememberLivePosition(animated: Boolean = true): LivePosition {
+fun rememberLivePosition(animated: Boolean = true, preview: Boolean = false): LivePosition {
     val connection = LocalPlayerConnection.current
     val tick = remember { mutableLongStateOf(0L) }
     val showing = rememberStyleShowing()
     // keep the frame clock uninterrupted while playing instead of cancelling it on every progress poll tick
-    LaunchedEffect(connection, animated, showing) {
+    LaunchedEffect(connection, animated, showing, preview) {
+        if (preview) return@LaunchedEffect
         val ui = connection?.uiState ?: return@LaunchedEffect
         combine(
             ui.transportState.map { it.isPlaying }.distinctUntilChanged(),
@@ -206,10 +207,13 @@ val LocalStyleCovered = androidx.compose.runtime.compositionLocalOf<() -> Boolea
 /** whether the style can be seen: it stays composed in the mini player and under its lyrics page, with its clocks held still. read it in effects and gestures, not composition */
 @Composable
 internal fun rememberStyleShowing(): () -> Boolean {
-    LocalStyleShowing.current?.let { return it }
+    val override = LocalStyleShowing.current
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current
     val sheet = LocalPlayerBottomSheetState.current
     val covered = LocalStyleCovered.current
-    return remember(sheet, covered) { { (sheet == null || sheet.progress > 0f) && !covered() } }
+    return remember(sheet, covered, window, override) {
+        { window.isWindowFocused && (override?.invoke() ?: ((sheet == null || sheet.progress > 0f) && !covered())) }
+    }
 }
 
 /** when a layout can be seen, for one that isn't the open player (a module's mini player shows while the player is closed) */
@@ -863,6 +867,7 @@ fun StyleStage(
     // a new song's tones fade in rather than snap, read only while drawing so the fade repaints the background without recomposing the style
     val played = androidx.compose.animation.animateColorAsState(tones.played, tween(ToneFadeMs), label = "playedTone")
     val remaining = androidx.compose.animation.animateColorAsState(tones.remaining, tween(ToneFadeMs), label = "remainingTone")
+    val morph = LocalPlayerMorph.current
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         Box(
@@ -871,8 +876,9 @@ fun StyleStage(
                 .then(
                     if (background != null) Modifier else Modifier.drawBehind {
                         val split = splits[landscape]
-                        if (split == null) drawRect(played.value)
-                        else drawSplit(played.value, remaining.value, vertical = !landscape, boundary = split())
+                        val shown = morph?.ground() ?: 1f
+                        if (split == null) drawRect(played.value, alpha = shown)
+                        else drawSplit(played.value.copy(alpha = shown), remaining.value.copy(alpha = shown), vertical = !landscape, boundary = split())
                     }
                 ),
         ) {

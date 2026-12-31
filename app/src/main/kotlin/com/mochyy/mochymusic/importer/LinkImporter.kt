@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.importer
 
+import com.mochyy.mochymusic.App
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
 import com.mochyy.mochymusic.backend.completed
@@ -105,7 +107,7 @@ object LinkImporter {
     }
 
     suspend fun fetch(link: String): ParsedImport {
-        val text = extractUrl(link.trim()) ?: throw LinkImportException("That doesn't look like a link.")
+        val text = extractUrl(link.trim()) ?: throw LinkImportException(App.string(R.string.s3_link_not_a_link))
         val resolved = if (SHORT_LINK_HOSTS.any { text.contains(it, ignoreCase = true) }) resolveShortLink(text) else text
         return when (detect(resolved) ?: detect(text)) {
             LinkSource.SPOTIFY -> fetchSpotify(resolved)
@@ -114,11 +116,25 @@ object LinkImporter {
             LinkSource.DEEZER -> fetchDeezer(resolved)
             LinkSource.YOUTUBE -> fetchYouTube(resolved)
             LinkSource.SOUNDCLOUD -> SoundCloudLink.fetch(resolved)
-            null -> throw LinkImportException("Paste a Spotify, Apple Music, Tidal, Deezer, YouTube Music or SoundCloud link.")
+            null -> throw LinkImportException(App.string(R.string.s3_link_paste_supported))
         }
     }
 
-    /** share sheets often paste "check out this playlist! https://…" — take just the url */
+    private fun kindName(type: String): String = runCatching {
+        App.string(
+            when (type) {
+                "playlist" -> R.string.s3_kind_playlist
+                "album" -> R.string.s3_kind_album
+                "song" -> R.string.s3_kind_song
+                else -> R.string.s3_kind_track
+            },
+        )
+    }.getOrDefault(type)
+
+    private fun fallbackName(brand: String, type: String): String =
+        runCatching { App.string(R.string.s3_kind_named, brand, kindName(type)) }.getOrElse { "$brand $type" }
+
+    /** share sheets often paste "check out this playlist! https://…" - take just the url */
     private fun extractUrl(text: String): String? {
         if (text.startsWith("spotify:", ignoreCase = true)) return text
         return Regex("""https?://\S+""").find(text)?.value?.trimEnd('.', ',', ')', '"', '\'', '>', ']')
@@ -151,7 +167,7 @@ object LinkImporter {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        throw LinkImportException("Couldn't reach the server — check your connection.")
+        throw LinkImportException(App.string(R.string.s3_link_couldnt_reach_server))
     }
 
     internal suspend fun getOk(url: String, what: String, extraHeaders: Map<String, String> = emptyMap()): String {
@@ -161,23 +177,23 @@ object LinkImporter {
             lastStatus = response.status.value
             when (lastStatus) {
                 in 200..299 -> return response.bodyAsText()
-                404 -> throw LinkImportException("$what wasn't found. Is it public?")
+                404 -> throw LinkImportException(App.string(R.string.s3_link_not_found_public, what))
                 429, 502, 503, 504 -> {
                     val waitMs = (response.headers["Retry-After"]?.toLongOrNull()?.coerceIn(1, 12) ?: (1L shl attempt)) * 1000L
                     if (attempt < 2) delay(waitMs)
                 }
-                else -> throw LinkImportException("$what answered with an error ($lastStatus).")
+                else -> throw LinkImportException(App.string(R.string.s3_link_answered_error, what, lastStatus))
             }
         }
-        if (lastStatus == 429) throw LinkImportException("$what is rate-limiting us. Try again in a minute.")
-        throw LinkImportException("$what answered with an error ($lastStatus).")
+        if (lastStatus == 429) throw LinkImportException(App.string(R.string.s3_link_rate_limiting, what))
+        throw LinkImportException(App.string(R.string.s3_link_answered_error, what, lastStatus))
     }
 
     // ---- Spotify (delegates to SpotifyModule for signed-in / full API / multi-market / embed) --
 
     private suspend fun fetchSpotify(url: String): ParsedImport {
         val match = SPOTIFY_REGEX.find(url)
-            ?: throw LinkImportException("Paste a Spotify playlist, album, or track link.")
+            ?: throw LinkImportException(App.string(R.string.s3_link_paste_spotify))
         val type = match.groupValues[1].lowercase()
         val id = match.groupValues[2]
 
@@ -205,9 +221,9 @@ object LinkImporter {
 
     internal fun parseSpotifyEmbed(html: String, type: String): ParsedImport {
         val entity = extractSpotifyEmbedEntity(html)
-            ?: throw LinkImportException("That Spotify $type is private, unavailable in this region, or Spotify changed its page.")
+            ?: throw LinkImportException(App.string(R.string.s3_link_spotify_unavailable, kindName(type)))
 
-        val name = entity.string("name") ?: entity.string("title") ?: "Spotify $type"
+        val name = entity.string("name") ?: entity.string("title") ?: fallbackName("Spotify", type)
         val cover = (entity.path("coverArt", "sources") as? JsonArray).orEmpty()
             .mapNotNull { it as? JsonObject }
             .maxByOrNull { it.long("width") ?: 0 }
@@ -249,11 +265,11 @@ object LinkImporter {
                 sourceId = obj.string("uri")?.takeIf { it.startsWith("spotify:track:") },
             )
         }
-        if (tracks.isEmpty()) throw LinkImportException("That Spotify $type has no songs we can read.")
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_spotify_no_songs, kindName(type)))
 
         val warnings = buildList {
             if (type == "playlist" && tracks.size >= SPOTIFY_EMBED_LIMIT) {
-                add("Public Spotify links only share the first $SPOTIFY_EMBED_LIMIT songs. Sign in under Settings → Integrations → Spotify to copy the full playlist.")
+                add(App.string(R.string.s3_link_spotify_public_limit, SPOTIFY_EMBED_LIMIT))
             }
         }
         return ParsedImport(
@@ -289,7 +305,7 @@ object LinkImporter {
 
     private suspend fun fetchApple(url: String): ParsedImport {
         val match = APPLE_REGEX.find(url)
-            ?: throw LinkImportException("Paste an Apple Music playlist, album, or song link.")
+            ?: throw LinkImportException(App.string(R.string.s3_link_paste_apple))
         val urlStorefront = match.groupValues[1].takeIf { it.length == 2 }?.lowercase()
         val rawType = match.groupValues[2].lowercase()
         val rawId = match.groupValues[3]
@@ -322,7 +338,7 @@ object LinkImporter {
                 lastError = e
             }
         }
-        throw (lastError as? LinkImportException) ?: LinkImportException("Couldn't open that Apple Music $effectiveType. Is it public?")
+        throw (lastError as? LinkImportException) ?: LinkImportException(App.string(R.string.s3_link_apple_open_failed, kindName(effectiveType)))
     }
 
     private suspend fun appleAvatar(profileUrl: String): String? =
@@ -332,16 +348,16 @@ object LinkImporter {
     internal fun parseApplePage(html: String, type: String): ParsedImport {
         val data = Regex("""<script[^>]*id="serialized-server-data"[^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
             .find(html)?.groupValues?.get(1)
-            ?: throw LinkImportException("Apple Music didn't include track data on that page. Sign in under Integrations → Apple Music for full support.")
+            ?: throw LinkImportException(App.string(R.string.s3_link_apple_no_track_data))
         val root = json.parseToJsonElement(data)
         val page = (root.path("data") as? JsonArray)?.firstOrNull()?.path("data")
             ?: (root as? JsonArray)?.firstOrNull()?.path("data")
-            ?: throw LinkImportException("That Apple Music $type is private or doesn't exist.")
+            ?: throw LinkImportException(App.string(R.string.s3_link_apple_private_missing, kindName(type)))
         val sections = (page.path("sections") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
 
         val header = sections.firstOrNull { it.string("itemKind") in setOf("containerDetailHeaderLockup", "songDetailHeaderLockup") }
             ?.let { (it["items"] as? JsonArray)?.firstOrNull() as? JsonObject }
-        val name = header?.string("title") ?: "Apple Music $type"
+        val name = header?.string("title") ?: fallbackName("Apple Music", type)
         val ownerLink = (header?.get("subtitleLinks") as? JsonArray)?.firstOrNull().obj()
         val owner = ownerLink?.string("title")?.let { title ->
             PlaylistAuthor(name = title, profileUrl = ownerLink.path("segue", "destination", "contentDescriptor").obj()?.string("url"))
@@ -364,11 +380,11 @@ object LinkImporter {
                     durationMs = obj.long("duration"),
                 )
             }
-        if (tracks.isEmpty()) throw LinkImportException("That Apple Music $type has no songs we can read.")
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_apple_no_songs, kindName(type)))
 
         val warnings = buildList {
             if (declaredCount != null && declaredCount > tracks.size) {
-                add("Apple Music's web page only listed ${tracks.size} of $declaredCount songs. Sign in under Integrations → Apple Music for the full list.")
+                add(App.string(R.string.s3_link_apple_partial, tracks.size, declaredCount))
             }
         }
         val cover = (header?.path("artwork", "dictionary", "url") as? JsonPrimitive)?.contentOrNull
@@ -387,7 +403,7 @@ object LinkImporter {
 
     private suspend fun fetchTidal(url: String): ParsedImport {
         val match = TIDAL_REGEX.find(url)
-            ?: throw LinkImportException("Paste a Tidal playlist, album, or track link.")
+            ?: throw LinkImportException(App.string(R.string.s3_link_paste_tidal))
         val type = match.groupValues[1].lowercase()
         val id = match.groupValues[2]
 
@@ -409,14 +425,14 @@ object LinkImporter {
         val pageUrl = "https://tidal.com/browse/$type/$id"
         val html = getOk(pageUrl, "Tidal")
         parseTidalHtml(html, type, id, pageUrl)?.let { return it }
-        throw LinkImportException("Couldn't read that Tidal $type. Make sure it's public, or sign in through Tidal account import.")
+        throw LinkImportException(App.string(R.string.s3_link_tidal_read_failed, kindName(type)))
     }
 
     private suspend fun fetchTidalPlaylistApi(id: String, country: String, headers: Map<String, String>): ParsedImport? {
         val metaResp = get("https://api.tidal.com/v1/playlists/$id?countryCode=$country", headers)
         if (metaResp.status.value !in 200..299) return null
         val meta = runCatching { json.parseToJsonElement(metaResp.bodyAsText()) as? JsonObject }.getOrNull() ?: return null
-        val name = meta.string("title") ?: "Tidal playlist"
+        val name = meta.string("title") ?: fallbackName("Tidal", "playlist")
         val cover = (meta.string("squareImage") ?: meta.string("image"))?.let(::tidalImageUrl)
         val creator = meta["creator"].obj()?.string("name")
 
@@ -451,7 +467,7 @@ object LinkImporter {
         val metaResp = get("https://api.tidal.com/v1/albums/$id?countryCode=$country", headers)
         if (metaResp.status.value !in 200..299) return null
         val meta = runCatching { json.parseToJsonElement(metaResp.bodyAsText()) as? JsonObject }.getOrNull() ?: return null
-        val name = meta.string("title") ?: "Tidal album"
+        val name = meta.string("title") ?: fallbackName("Tidal", "album")
         val cover = meta.string("cover")?.let(::tidalImageUrl)
         val artist = meta["artists"].array().mapNotNull { it.obj()?.string("name") }.joinToString(", ")
             .ifBlank { meta["artist"].obj()?.string("name").orEmpty() }
@@ -554,13 +570,13 @@ object LinkImporter {
 
     private suspend fun fetchDeezer(url: String): ParsedImport {
         val match = DEEZER_REGEX.find(url)
-            ?: throw LinkImportException("Paste a Deezer playlist, album, or track link.")
+            ?: throw LinkImportException(App.string(R.string.s3_link_paste_deezer))
         val type = match.groupValues[1].lowercase()
         val id = match.groupValues[2]
 
         if (type == "track") {
             val info = deezerJson("https://api.deezer.com/track/$id")
-            val title = info.string("title") ?: throw LinkImportException("That Deezer track wasn't found.")
+            val title = info.string("title") ?: throw LinkImportException(App.string(R.string.s3_link_deezer_track_missing))
             val artist = info["artist"].obj()?.string("name").orEmpty()
             val album = info["album"].obj()?.string("title")
             val cover = info["album"].obj()?.string("cover_xl")
@@ -582,7 +598,7 @@ object LinkImporter {
         }
 
         val info = deezerJson("https://api.deezer.com/$type/$id")
-        val name = info.string("title") ?: "Deezer $type"
+        val name = info.string("title") ?: fallbackName("Deezer", type)
         val albumName = if (type == "album") name else null
 
         val tracks = mutableListOf<ImportedTrack>()
@@ -606,7 +622,7 @@ object LinkImporter {
             next = page.string("next")?.takeIf { it.startsWith("https://api.deezer.com/") }
             pages++
         }
-        if (tracks.isEmpty()) throw LinkImportException("That Deezer $type has no songs we can read.")
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_deezer_no_songs, kindName(type)))
         val cover = info.string("picture_xl") ?: info.string("cover_xl")
         val author = optional { deezerAuthor(type, info) }
         return ParsedImport(likedSongs = emptyList(), playlists = mapOf(name to tracks), provider = ImportSource.DEEZER, playlistCovers = coverFor(name, cover))
@@ -629,7 +645,7 @@ object LinkImporter {
     private suspend fun deezerJson(url: String): JsonObject {
         repeat(4) { attempt ->
             val obj = json.parseToJsonElement(getOk(url, "Deezer")) as? JsonObject
-                ?: throw LinkImportException("Deezer sent something we couldn't read.")
+                ?: throw LinkImportException(App.string(R.string.s3_link_deezer_unreadable))
             val error = obj["error"]?.obj()
             if (error == null) return obj
             val code = error.long("code")?.toInt()
@@ -640,11 +656,14 @@ object LinkImporter {
                 return@repeat
             }
             throw LinkImportException(
-                if (message?.contains("no data", true) == true) "That Deezer playlist is private or doesn't exist."
-                else "Deezer: ${message ?: "unknown error"}",
+                if (message?.contains("no data", true) == true) {
+                    App.string(R.string.s3_link_deezer_private)
+                } else {
+                    App.string(R.string.s3_link_deezer_error, message ?: App.string(R.string.s3_stream_reason_unknown))
+                },
             )
         }
-        throw LinkImportException("Deezer is rate-limiting right now. Try again in a moment.")
+        throw LinkImportException(App.string(R.string.s3_link_deezer_rate_limited))
     }
 
     // ---- YouTube / YouTube Music (playlists, curated RDCLAK5uy_, albums, single tracks) --------
@@ -658,7 +677,7 @@ object LinkImporter {
             listId != null -> fetchYouTubePlaylist(listId)
             browseId != null -> fetchYouTubePlaylist(browseId.removePrefix("VL"))
             videoId != null -> fetchYouTubeSingleTrack(videoId)
-            else -> throw LinkImportException("Paste a YouTube or YouTube Music playlist, album, or track link.")
+            else -> throw LinkImportException(App.string(R.string.s3_link_paste_youtube))
         }
     }
 
@@ -666,17 +685,17 @@ object LinkImporter {
         val normalized = playlistId.removePrefix("VL")
         // RDCLAK5uy_* are real curated YouTube Music playlists; only dynamic auto-mixes (RD..., RDAMVM...) are ephemeral
         if (normalized.startsWith("RD") && !normalized.startsWith("RDCLAK")) {
-            throw LinkImportException("That's a dynamic YouTube mix that changes every time — save it as a playlist first.")
+            throw LinkImportException(App.string(R.string.s3_link_youtube_dynamic_mix))
         }
         val page = CatalogBackend.playlist(normalized).completed().getOrElse {
-            throw LinkImportException("Couldn't open that YouTube playlist. Is it public or unlisted?")
+            throw LinkImportException(App.string(R.string.s3_link_youtube_playlist_open_failed))
         }
         val tracks = page.songs.map { it.toImportedTrack() }
-        if (tracks.isEmpty()) throw LinkImportException("That YouTube playlist is empty.")
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_youtube_playlist_empty))
         val author = page.playlist.author?.let { youTubeAuthor(it) }
         val warnings = buildList {
             if (page.songsContinuation != null) {
-                add("YouTube only returned the first ${tracks.size} songs of this playlist right now.")
+                add(App.string(R.string.s3_link_youtube_partial, tracks.size))
             }
         }
         return ParsedImport(
@@ -690,10 +709,10 @@ object LinkImporter {
 
     private suspend fun fetchYouTubeAlbum(browseId: String): ParsedImport {
         val page = CatalogBackend.album(browseId).getOrElse {
-            throw LinkImportException("Couldn't open that YouTube Music album.")
+            throw LinkImportException(App.string(R.string.s3_link_youtube_album_open_failed))
         }
         val tracks = page.songs.map { it.toImportedTrack() }
-        if (tracks.isEmpty()) throw LinkImportException("That album has no songs.")
+        if (tracks.isEmpty()) throw LinkImportException(App.string(R.string.s3_link_album_empty))
         val author = page.album.artists?.firstOrNull()?.let { youTubeAuthor(it) }
         return ParsedImport(
             likedSongs = emptyList(),
@@ -707,7 +726,7 @@ object LinkImporter {
         val queue = CatalogBackend.queue(videoIds = listOf(videoId)).getOrNull().orEmpty()
         val song = queue.firstOrNull()
         val track = song?.toImportedTrack() ?: ImportedTrack(
-            title = "YouTube track $videoId",
+            title = App.string(R.string.s3_link_youtube_track_title, videoId),
             artist = "",
             album = null,
             videoId = videoId,

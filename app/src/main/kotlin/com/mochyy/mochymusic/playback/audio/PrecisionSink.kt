@@ -105,7 +105,7 @@ class PrecisionSink(
         pendingSource = null
         handedFormat = handed
         if (MimeTypes.AUDIO_RAW == format.sampleMimeType) {
-            outputs.prepareMixer(handed.sampleRate, outputChannels?.size ?: format.channelCount, handed.pcmEncoding)
+            outputs.prepareMixer(handed.sampleRate, outputChannels?.size ?: format.channelCount)
         }
         super.configure(handed, bufferSize, outputChannels)
     }

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Library import messages and toasts -->
+    <string name="msg_folder_access_lost">Không thể giữ quyền truy cập thư mục đó. Hãy chọn lại thư mục.</string>
+    <string name="msg_folder_already_imported">Mọi bài hát trong thư mục đó đã có trong thư viện của bạn</string>
+    <plurals name="msg_covers_restored">
+        <item quantity="one">Đã khôi phục %1$d ảnh bìa</item>
+        <item quantity="other">Đã khôi phục %1$d ảnh bìa</item>
+    </plurals>
+    <plurals name="msg_downloads_cancelled">
+        <item quantity="one">Đã hủy %1$d lượt tải xuống</item>
+        <item quantity="other">Đã hủy %1$d lượt tải xuống</item>
+    </plurals>
+    <plurals name="msg_removed_imported">
+        <item quantity="one">Đã xóa %1$d bài hát bạn đã nhập</item>
+        <item quantity="other">Đã xóa %1$d bài hát bạn đã nhập</item>
+    </plurals>
+    <plurals name="msg_undid_last_import">
+        <item quantity="one">Đã hoàn tác lượt nhập gần nhất: xóa %1$d bài hát</item>
+        <item quantity="other">Đã hoàn tác lượt nhập gần nhất: xóa %1$d bài hát</item>
+    </plurals>
+    <string name="msg_no_import_to_undo">Không có lượt nhập nào để hoàn tác</string>
+    <plurals name="msg_removed_imported_from">
+        <item quantity="one">Đã xóa %1$d bài hát đã nhập từ %2$s</item>
+        <item quantity="other">Đã xóa %1$d bài hát đã nhập từ %2$s</item>
+    </plurals>
+    <plurals name="msg_undid_last_local_import">
+        <item quantity="one">Đã hoàn tác lượt nhập nhạc trên máy gần nhất: xóa %1$d bài hát</item>
+        <item quantity="other">Đã hoàn tác lượt nhập nhạc trên máy gần nhất: xóa %1$d bài hát</item>
+    </plurals>
+    <string name="msg_no_local_import_to_undo">Không có lượt nhập nhạc trên máy nào để hoàn tác</string>
+    <plurals name="msg_removed_local_songs">
+        <item quantity="one">Đã xóa %1$d bài hát. Các tệp vẫn còn trên điện thoại của bạn.</item>
+        <item quantity="other">Đã xóa %1$d bài hát. Các tệp vẫn còn trên điện thoại của bạn.</item>
+    </plurals>
+
+    <!-- Service radio toasts and collection messages -->
+    <plurals name="msg_radio_started_tracks">
+        <item quantity="one">Đã bật Đài %1$s (%2$d bài hát)</item>
+        <item quantity="other">Đã bật Đài %1$s (%2$d bài hát)</item>
+    </plurals>
+    <string name="msg_radio_started_artist">Đã bật Đài %1$s (%2$s)</string>
+    <plurals name="msg_radio_started_songs">
+        <item quantity="one">Đã bật Đài %1$s (%2$d bài hát)</item>
+        <item quantity="other">Đã bật Đài %1$s (%2$d bài hát)</item>
+    </plurals>
+    <string name="msg_couldnt_load_from">Không thể tải từ %1$s.</string>
+    <string name="msg_couldnt_read_tracks">Không thể đọc bản nhạc.</string>
+    <string name="msg_couldnt_read_playlist">Không thể đọc danh sách phát.</string>
+    <string name="msg_couldnt_read_album">Không thể đọc album.</string>
+    <string name="msg_couldnt_read_link">Không thể đọc liên kết đó.</string>
+    <string name="msg_all_time_history_playlist">%1$s – Lịch sử mọi thời gian</string>
+
+    <!-- Service sync status -->
+    <string name="msg_offline_history_sync">Ngoại tuyến - quá trình đồng bộ lịch sử sẽ tiếp tục khi có kết nối.</string>
+    <string name="msg_syncing_all_time_history">Đang đồng bộ lịch sử mọi thời gian…</string>
+    <string name="msg_archiving_listening_history">Đang lưu trữ lịch sử nghe…</string>
+    <string name="msg_checking_liked_songs">Đang kiểm tra bài hát đã thích…</string>
+    <string name="msg_checking_playlists">Đang kiểm tra danh sách phát…</string>
+    <plurals name="msg_history_up_to_date">
+        <item quantity="one">Lịch sử mọi thời gian đã cập nhật (%1$d lượt nghe đã lưu trữ).</item>
+        <item quantity="other">Lịch sử mọi thời gian đã cập nhật (%1$d lượt nghe đã lưu trữ).</item>
+    </plurals>
+    <plurals name="msg_history_added_listens">
+        <item quantity="one">Đã thêm %1$d lượt nghe mới (tổng cộng %2$d đã lưu trữ).</item>
+        <item quantity="other">Đã thêm %1$d lượt nghe mới (tổng cộng %2$d đã lưu trữ).</item>
+    </plurals>
+    <string name="msg_history_sync_failed">Đồng bộ lịch sử thất bại.</string>
+    <string name="msg_syncing_service">Đang đồng bộ %1$s…</string>
+    <string name="msg_sync_failed">Đồng bộ thất bại.</string>
+    <plurals name="msg_summary_listens_archived">
+        <item quantity="one">%1$d lượt nghe mới đã lưu trữ</item>
+        <item quantity="other">%1$d lượt nghe mới đã lưu trữ</item>
+    </plurals>
+    <plurals name="msg_summary_liked_songs_synced">
+        <item quantity="one">%1$d bài hát đã thích đã đồng bộ</item>
+        <item quantity="other">%1$d bài hát đã thích đã đồng bộ</item>
+    </plurals>
+    <plurals name="msg_summary_playlists_updated">
+        <item quantity="one">%1$d danh sách phát đã cập nhật</item>
+        <item quantity="other">%1$d danh sách phát đã cập nhật</item>
+    </plurals>
+    <plurals name="msg_all_up_to_date">
+        <item quantity="one">Mọi thứ đã cập nhật (%1$d lượt nghe đã lưu trữ).</item>
+        <item quantity="other">Mọi thứ đã cập nhật (%1$d lượt nghe đã lưu trữ).</item>
+    </plurals>
+    <string name="msg_syncing_history_progress">Đang đồng bộ lịch sử (%1$d/%2$d)…</string>
+    <string name="msg_syncing_liked_songs_progress">Đang đồng bộ bài hát đã thích (%1$d/%2$d)…</string>
+    <string name="msg_syncing_playlist_progress">Đang đồng bộ danh sách phát %1$d/%2$d: %3$s…</string>
+
+    <!-- YouTube sync status -->
+    <string name="msg_yt_syncing">Đang đồng bộ với YouTube Music…</string>
+    <string name="msg_yt_syncing_history">Đang đồng bộ lịch sử nghe YouTube…</string>
+    <string name="msg_yt_undoing_last_sync">Đang hoàn tác lần đồng bộ gần nhất…</string>
+    <string name="msg_yt_uploading_playlists">Đang tải danh sách phát lên YouTube Music…</string>
+    <string name="msg_yt_cleaning_duplicates">Đang dọn dẹp danh sách phát trùng lặp…</string>
+    <string name="msg_yt_clearing_synced">Đang xóa nội dung YouTube đã đồng bộ…</string>
+    <string name="msg_yt_synced_library_history">Đã đồng bộ thư viện, danh sách phát và lịch sử YouTube Music của bạn.</string>
+    <plurals name="msg_yt_synced_with_plays">
+        <item quantity="one">Đã đồng bộ. Đã thêm %1$d lượt nghe mới từ lịch sử YouTube.</item>
+        <item quantity="other">Đã đồng bộ. Đã thêm %1$d lượt nghe mới từ lịch sử YouTube.</item>
+    </plurals>
+    <string name="msg_yt_synced_likes_library_playlists">Đã đồng bộ lượt thích, thư viện và danh sách phát của bạn.</string>
+    <string name="msg_yt_history_up_to_date">Lịch sử nghe của bạn đã được cập nhật.</string>
+    <plurals name="msg_yt_plays_copied">
+        <item quantity="one">Đã sao chép %1$d lượt nghe mới từ YouTube Music.</item>
+        <item quantity="other">Đã sao chép %1$d lượt nghe mới từ YouTube Music.</item>
+    </plurals>
+    <string name="msg_yt_all_playlists_synced">Mọi danh sách phát cục bộ đều đã được đồng bộ với YouTube Music.</string>
+    <string name="msg_yt_uploading_playlist_progress">Đang tải \"%1$s\" (%2$d/%3$d)</string>
+    <plurals name="msg_yt_uploaded_playlists">
+        <item quantity="one">Đã tải %1$d danh sách phát lên YouTube Music.</item>
+        <item quantity="other">Đã tải %1$d danh sách phát lên YouTube Music.</item>
+    </plurals>
+    <string name="msg_yt_upload_failed_suffix">Thất bại: %1$s.</string>
+    <string name="msg_yt_duplicates_checked">Đã kiểm tra và xóa mọi danh sách phát đồng bộ bị trùng.</string>
+    <string name="msg_yt_cleared_synced_content">Đã xóa lượt thích, mục thư viện và danh sách phát YouTube đã đồng bộ khỏi điện thoại này.</string>
+    <string name="msg_yt_sign_in_first">Hãy đăng nhập YouTube Music trước.</string>
+    <string name="msg_yt_offline_queued">Không có kết nối mạng. Các thay đổi sẽ được xếp hàng cho đến khi bạn có mạng trở lại.</string>
+    <string name="msg_yt_something_wrong">Đã xảy ra lỗi: %1$s</string>
+
+    <!-- Import progress labels and account collection labels -->
+    <string name="msg_liking_songs_on_youtube">Đang thích bài hát trên YouTube</string>
+    <string name="msg_liked_songs_youtube_retry">Bài hát đã thích (%1$d sẽ thử lại ở lần đồng bộ tới)</string>
+    <string name="msg_adding_to_playlist_youtube">Đang thêm vào \"%1$s\" trên YouTube</string>
+    <string name="msg_creating_playlist_youtube">Đang tạo \"%1$s\" trên YouTube</string>
+    <string name="msg_library_songs">Bài hát trong thư viện</string>
+    <string name="msg_untitled_playlist">Danh sách phát chưa đặt tên</string>
+    <string name="msg_imports_as_liked_songs">Nhập thành bài hát đã thích</string>
+    <string name="msg_apple_library_songs_subtitle">Mọi bài hát trong thư viện của bạn, vào Thư viện → Bài hát</string>
+    <string name="msg_tidal_my_tracks">Bài hát của tôi</string>
+    <string name="msg_tidal_favorite_tracks">Các bài hát yêu thích của bạn</string>
+    <string name="msg_tidal_saved_playlist">Danh sách phát đã lưu</string>
+</resources>

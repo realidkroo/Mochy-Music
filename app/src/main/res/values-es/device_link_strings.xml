@@ -102,4 +102,21 @@
     <string name="link_setting_studio_for_videos">Reproducir versión de estudio de videos musicales</string>
     <string name="link_setting_data_saver">Ahorro de datos</string>
     <string name="link_setting_player_style">Aspecto del reproductor</string>
+    <string name="devices_kind_computer">Computadora</string>
+    <string name="devices_remote_control_computer_detail">Reproduce, salta y cambia ajustes del otro desde este teléfono o la computadora</string>
+    <string name="remote_volume_down">Bajar volumen</string>
+    <string name="remote_volume_up">Subir volumen</string>
+    <string name="remote_settings_follow">Mientras controlas %1$s, los ajustes que cambies aquí también cambian allá.</string>
+    <string name="link_section_now_playing">Reproduciendo ahora</string>
+    <string name="link_setting_pause_on_mute">Pausar al silenciar</string>
+    <string name="link_setting_remember_state">Recordar la cola</string>
+    <string name="link_setting_keep_shuffle">Mantener aleatorio activado</string>
+    <string name="link_setting_hide_explicit">Ocultar canciones explícitas</string>
+    <string name="link_setting_lyrics_blur">Difuminar las líneas de la letra más alejadas</string>
+    <string name="link_setting_animated_covers">Portadas animadas</string>
+    <string name="link_setting_animated_covers_best">Portadas animadas más nítidas</string>
+    <string name="link_setting_video_background">Video musical detrás del reproductor</string>
+    <string name="remote_menu_song_details">Detalles de la canción</string>
+    <string name="remote_menu_youtube_video">Video de YouTube</string>
+    <string name="remote_menu_high_quality_covers">Portadas de alta calidad</string>
 </resources>

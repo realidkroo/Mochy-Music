@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
 import com.mochyy.mochymusic.ui.component.DownscaledBlur
 import com.mochyy.mochymusic.ui.component.LocalBlurQuality
@@ -25,6 +24,7 @@ import com.mochyy.mochymusic.ui.component.rememberElementBlurAvailable
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.theme.squarable
+import com.mochyy.mochymusic.ui.utils.pulledDown
 import com.mochyy.mochymusic.ui.utils.scrollEdgeFade
 import android.text.format.Formatter
 import androidx.compose.foundation.background
@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -80,6 +81,8 @@ import com.mochyy.mochymusic.LocalPlayerAwareWindowInsets
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.browser.FeedInstall
 import com.mochyy.mochymusic.modules.browser.FeedModule
+import com.mochyy.mochymusic.modules.browser.isAiTag
+import com.mochyy.mochymusic.modules.browser.FeedAi
 import com.mochyy.mochymusic.modules.browser.FeedResult
 import com.mochyy.mochymusic.modules.browser.PackItem
 import com.mochyy.mochymusic.ui.component.ActionPromptDialog
@@ -131,6 +134,7 @@ fun ModuleStoreScreen(navController: NavController, post: String, viewModel: Mod
     // the page takes its colour from the banner or icon, like an added module's own page
     val art = remember(module?.banner, module?.icon) { listOfNotNull(module?.banner ?: module?.icon) }
     val scroll = rememberScrollState()
+    val edge = rememberOverscrollEffect()
     val bannerPx = with(LocalDensity.current) { StoreBannerHeight.toPx() }
     var removing by remember { mutableStateOf(false) }
 
@@ -144,11 +148,12 @@ fun ModuleStoreScreen(navController: NavController, post: String, viewModel: Mod
     ) {
         // on a tablet or a phone on its side the words stay in a readable column under the full-width banner
         val column = Modifier.widthIn(max = StorePageMaxWidth).fillMaxWidth().padding(horizontal = 24.dp)
-        Column(Modifier.fillMaxSize().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll, edge), horizontalAlignment = Alignment.CenterHorizontally) {
             // like home's hero: as the page scrolls the banner zooms, blurs and dissolves, read at draw time so it never recomposes
             ScrollAwayCover(
                 progress = { (scroll.value / bannerPx).coerceIn(0f, 1f) },
                 follow = 0.2f,
+                pulled = { edge.pulledDown() },
                 modifier = Modifier.fillMaxWidth().height(StoreBannerHeight),
             ) {
                 StoreBannerArt(module?.banner ?: module?.icon)
@@ -164,7 +169,10 @@ fun ModuleStoreScreen(navController: NavController, post: String, viewModel: Mod
             val action = actionFor(module, added)
             val entry = added.entryFor(module)
             Column(column.pullUp(HeaderOverlap)) {
-                StoreHeader(module, action, fetching == module.id, onAction = { act(module) }, onRemove = { removing = true })
+                StoreHeader(
+                    module, action, fetching == module.id, onAction = { act(module) }, onRemove = { removing = true },
+                    onFavourite = { viewModel.toggleFavourite(module) }, onShare = { context.shareModule(module) },
+                )
                 Spacer(Modifier.height(22.dp))
                 StoreFacts(module)
                 if (action == BrowserAction.Update) {
@@ -215,8 +223,8 @@ fun ModuleStoreScreen(navController: NavController, post: String, viewModel: Mod
 private fun StoreBannerArt(picture: String?) {
     val recorded = rememberGraphicsLayer()
     val blur = rememberElementBlurAvailable()
-    // high quality on android 13+ grows the blur toward the bottom in one pass; a faded fixed blur bloomed around bright parts
-    val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LocalBlurQuality.current == BlurQuality.HIGH
+    // medium and high on android 13+ grow the blur toward the bottom in one pass; a faded fixed blur bloomed around bright parts
+    val smooth = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && LocalBlurQuality.current.growsBlur
     Box(
         Modifier
             .fillMaxSize()
@@ -254,7 +262,15 @@ private fun StoreBannerArt(picture: String?) {
 
 /** icon, name and maker, with the round button that gets it, or takes it out again, at the end */
 @Composable
-private fun StoreHeader(module: FeedModule, action: BrowserAction, fetching: Boolean, onAction: () -> Unit, onRemove: () -> Unit) {
+private fun StoreHeader(
+    module: FeedModule,
+    action: BrowserAction,
+    fetching: Boolean,
+    onAction: () -> Unit,
+    onRemove: () -> Unit,
+    onFavourite: () -> Unit,
+    onShare: () -> Unit,
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         ModuleLogo(module.moduleId ?: module.id, module.name, size = 96, art = module.icon, corner = 0.26f, fromStore = true)
         Spacer(Modifier.width(16.dp))
@@ -267,6 +283,17 @@ private fun StoreHeader(module: FeedModule, action: BrowserAction, fetching: Boo
                 Spacer(Modifier.height(2.dp))
                 Text(stringResource(R.string.module_browser_by, it), color = PageSoft, fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RoundAction(
+                    icon = if (module.favourite) R.drawable.favorite else R.drawable.favorite_border,
+                    tint = if (module.favourite) FavouriteRed else Color.White,
+                    label = stringResource(if (module.favourite) R.string.module_store_unfavourite else R.string.module_store_favourite),
+                    count = module.favourites,
+                    onClick = onFavourite,
+                )
+                RoundAction(icon = R.drawable.share, tint = Color.White, label = stringResource(R.string.module_store_share), onClick = onShare)
+            }
         }
         // a pack has no one thing to get, its modules each have their own button below
         if (action != BrowserAction.View) {
@@ -274,6 +301,34 @@ private fun StoreHeader(module: FeedModule, action: BrowserAction, fetching: Boo
             GetButton(action, fetching, onClick = if (action == BrowserAction.Added) onRemove else onAction)
         }
     }
+}
+
+// the round buttons under the name, the heart with how many saved it
+@Composable
+private fun RoundAction(icon: Int, tint: Color, label: String, onClick: () -> Unit, count: Int = 0) {
+    Row(
+        Modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(PageCard)
+            .clickable(onClickLabel = label, onClick = onClick)
+            .padding(horizontal = if (count > 0) 12.dp else 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(18.dp))
+        if (count > 0) {
+            Spacer(Modifier.width(6.dp))
+            Text(compactCount(count), color = PageInk, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+        }
+    }
+}
+
+private val FavouriteRed = Color(0xFFFF5A7A)
+
+// the post's link, so a friend can open it in discord
+private fun android.content.Context.shareModule(module: FeedModule) {
+    val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "${module.name} ${module.postUrl}".trim())
+    runCatching { startActivity(android.content.Intent.createChooser(send, module.name).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
 /** a newer copy than the one that's in: from which version to which when both are known, with the button that brings it in */
@@ -352,8 +407,14 @@ private fun StoreFacts(module: FeedModule) {
         Modifier.fillMaxWidth().height(IntrinsicSize.Min).scrollEdgeFade(factsScroll, 28.dp).horizontalScroll(factsScroll),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (module.tags.isNotEmpty()) {
-            Flairs(module.tags)
+        val flairs = remember(module.tags) { module.tags.filterNot(::isAiTag) }
+        if (flairs.isNotEmpty()) {
+            Flairs(flairs)
+            FactLine()
+        }
+        // how it was made sits beside its flairs, said the way the maker answered on the publish form
+        if (module.ai != FeedAi.None) {
+            AiNote(module.ai)
             FactLine()
         }
         size?.let {
@@ -378,6 +439,18 @@ private fun FactLine() {
 private fun Flairs(tags: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         ModuleFlairs.ofTags(tags.take(2)).forEach { flair -> FlairPill(flair, small = true) }
+    }
+}
+
+@Composable
+private fun AiNote(ai: FeedAi) {
+    Column {
+        Text(stringResource(R.string.module_store_note).uppercase(), color = PageSoft, fontFamily = InterFontFamily, fontWeight = FontWeight.Normal, fontSize = 10.sp)
+        Text(
+            stringResource(if (ai == FeedAi.Full) R.string.module_store_ai_full else R.string.module_store_ai_contains).uppercase(),
+            color = PageInk, fontFamily = InterFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 16.sp,
+            modifier = Modifier.widthIn(max = 150.dp),
+        )
     }
 }
 

@@ -5,7 +5,7 @@
     <string name="audiopass_title_first">Ajustes</string>
     <string name="audiopass_title_second">de DAC</string>
     <string name="audiopass_joined">%1$s · %2$s</string>
-    <string name="audiopass_status_label">estado</string>
+    <string name="audiopass_status_label">Estado</string>
     <string name="audiopass_status_connected">Conectado</string>
     <string name="audiopass_status_driven">Gestionado por Mochy</string>
     <string name="audiopass_status_bluetooth">Bluetooth</string>
@@ -116,4 +116,16 @@
     <string name="audiopass_offer_title">Hay ajustes interfiriendo con la pasarela</string>
     <string name="audiopass_offer_body">Passthrough requiere que nada altere el sonido. Actualmente activos:</string>
     <string name="audiopass_offer_keep">Mantenerlos activos</string>
+    <string name="audiopass_mode_native">Nativo</string>
+    <string name="audiopass_mode_native_desc">Mochy decodifica FLAC por sí mismo con libFLAC y envía cada canción al DAC a su propia frecuencia, la mejor forma que tiene tu teléfono. Solo cuando el DAC no admite una frecuencia, el filtro propio de Mochy la convierte.</string>
+    <string name="audiopass_now_converted">Exclusivo para %1$s · %2$s → %3$s kHz · %4$s bits. El DAC no admite la frecuencia propia de la canción, así que el filtro propio de Mochy la convierte.</string>
+    <string name="audiopass_now_scaled">Exclusivo para %1$s · %2$s kHz · %3$s bits, pero con el volumen del teléfono por debajo del máximo, Android puede escalar las muestras. Para bit-perfect, baja el volumen de tu amplificador y luego sube el del teléfono al máximo.</string>
+    <string name="audiopass_usb_driver">Controlador USB</string>
+    <string name="audiopass_usb_driver_mochy">El propio de Mochy</string>
+    <string name="audiopass_usb_driver_desc">El propio de Mochy se comunica directamente con el DAC. libusb es la biblioteca de código abierto que usan muchos reproductores de audio USB; pruébala si un DAC hace clics, se queda en silencio o no arranca, y vuelve al anterior si no mejora.</string>
+    <string name="audiopass_every_rate">Todas las frecuencias, incluso las que el DAC no indica</string>
+    <string name="audiopass_every_rate_desc">Envía una canción a su propia frecuencia aunque el DAC diga que no puede reproducirla. Algunos DAC la reproducen perfectamente; otros crepitan. Pruébalo y desactívalo si alguna frecuencia suena peor.</string>
+    <string name="audiopass_blocker_mix_it">Mézclalo en la playlist que se está reproduciendo (desactívalo en los ajustes de esa playlist)</string>
+    <string name="audiopass_usb_driver_libusb">libusb</string>
+    <string name="audiopass_now_turned_down">Directo a %1$s · %2$s kHz · %3$s bits, con Mochy bajando el volumen. Súbelo al máximo para tener bit-perfect.</string>
 </resources>

@@ -240,6 +240,7 @@ fun generatedStats(songCount: Int, totalSeconds: Int): String {
 }
 
 private val OnTheirWay = setOf(
+    androidx.media3.exoplayer.offline.Download.STATE_RESTARTING,
     androidx.media3.exoplayer.offline.Download.STATE_QUEUED,
     androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING,
     androidx.media3.exoplayer.offline.Download.STATE_COMPLETED,
@@ -249,16 +250,17 @@ private val OnTheirWay = setOf(
 @Composable
 fun rememberSongsDownloadState(songIds: List<String>): Int {
     val downloadUtil = com.mochyy.mochymusic.LocalDownloadUtil.current
-    var state by remember { mutableStateOf(androidx.media3.exoplayer.offline.Download.STATE_STOPPED) }
+    var state by remember(songIds) { mutableStateOf(androidx.media3.exoplayer.offline.Download.STATE_STOPPED) }
     androidx.compose.runtime.LaunchedEffect(songIds) {
-        if (songIds.isEmpty()) return@LaunchedEffect
+        val remote = songIds.filterNot { it.startsWith("LOCAL_") }.distinct()
+        if (remote.isEmpty()) return@LaunchedEffect
         // walked off the main thread: liked songs can run to thousands and the map changes with every song that finishes
         downloadUtil.downloads.collect { downloads ->
             state = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 when {
-                    songIds.all { downloads[it]?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED } ->
+                    remote.all { downloads[it]?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED } ->
                         androidx.media3.exoplayer.offline.Download.STATE_COMPLETED
-                    songIds.all { downloads[it]?.state in OnTheirWay } -> androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
+                    remote.all { downloads[it]?.state in OnTheirWay } -> androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
                     else -> androidx.media3.exoplayer.offline.Download.STATE_STOPPED
                 }
             }
@@ -269,23 +271,14 @@ fun rememberSongsDownloadState(songIds: List<String>): Int {
 
 /** what the menu's download line does from each state: start them, or take them back off */
 fun toggleSongsDownload(
-    context: android.content.Context,
+    util: com.mochyy.mochymusic.playback.DownloadUtil,
     songs: List<com.mochyy.mochymusic.db.entities.Song>,
     state: Int,
 ) {
-    val service = com.mochyy.mochymusic.playback.ExoDownloadService::class.java
-    if (state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED ||
-        state == androidx.media3.exoplayer.offline.Download.STATE_DOWNLOADING
-    ) {
-        songs.forEach { androidx.media3.exoplayer.offline.DownloadService.sendRemoveDownload(context, service, it.song.id, false) }
-    } else {
-        songs.forEach { song ->
-            val request = androidx.media3.exoplayer.offline.DownloadRequest
-                .Builder(song.song.id, android.net.Uri.parse(song.song.id))
-                .setCustomCacheKey(song.song.id)
-                .setData(song.song.title.toByteArray())
-                .build()
-            androidx.media3.exoplayer.offline.DownloadService.sendAddDownload(context, service, request, false)
-        }
-    }
+    util.updatePlaylistDownloads(
+        songs.mapNotNull { song ->
+            if (song.song.isLocal || song.song.localUri != null) null else song.id to song.title
+        },
+        state,
+    )
 }

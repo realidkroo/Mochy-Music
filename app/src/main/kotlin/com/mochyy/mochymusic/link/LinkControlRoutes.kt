@@ -262,7 +262,7 @@ internal class LinkControlRoutes(
         return json
             .put("liked", liked)
             .put("style", style ?: PlayerStyle.FLAGSHIP.name)
-            .put("styles", JSONArray(styles.map { JSONObject().put("name", it.name).put("label", it.selectorName) }))
+            .put("styles", JSONArray(styles.map { JSONObject().put("name", it.name).put("label", context.getString(it.selectorNameRes)) }))
     }
 
     // the stream info cards for the song playing here, so a computer steering this phone shows what this phone's own sheet would

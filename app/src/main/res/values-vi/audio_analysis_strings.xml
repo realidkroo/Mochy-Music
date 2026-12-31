@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- stream info's banner and the sheet around the report -->
+    <string name="aa_banner_title">Xem thông tin tệp âm thanh</string>
+    <string name="aa_banner_desc">Quang phổ, độ lớn âm, đỉnh thực và kiểm tra lossless, đọc từ toàn bộ bài hát</string>
+    <string name="aa_title">Phân tích âm thanh</string>
+    <string name="aa_reading">Đang đọc toàn bộ bài hát</string>
+    <string name="aa_reading_progress">%1$s trên %2$s</string>
+    <string name="aa_reading_speed">Nhanh hơn phát %1$s×</string>
+    <string name="aa_reading_hint">Mục này chỉ chạy khi trang đang mở. Kết quả được giữ lại, nên lần sau mở sẽ có ngay.</string>
+    <string name="aa_failed">Không thể đọc bài hát này. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="aa_try_again">Thử lại</string>
+    <string name="aa_read_again">Đọc lại</string>
+    <string name="aa_read_in">Đọc xong trong %1$s giây</string>
+    <string name="aa_unknown">Không rõ</string>
+
+    <!-- units, with the number in front -->
+    <string name="aa_db">%1$s dB</string>
+    <string name="aa_dbfs">%1$s dBFS</string>
+    <string name="aa_dbtp">%1$s dBTP</string>
+    <string name="aa_lufs">%1$s LUFS</string>
+    <string name="aa_lufs_unit">LUFS</string>
+    <string name="aa_lu">%1$s LU</string>
+    <string name="aa_khz">%1$s kHz</string>
+    <string name="aa_hz">%1$s Hz</string>
+    <string name="aa_bpm">%1$s BPM</string>
+    <string name="aa_kbps">%1$s kbps</string>
+    <string name="aa_mb">%1$s MB</string>
+    <string name="aa_seconds">%1$s giây</string>
+    <string name="aa_percent">%1$s%%</string>
+    <string name="aa_at">ở %1$s</string>
+
+    <!-- the lossless check -->
+    <string name="aa_check_title">Kiểm tra lossless</string>
+    <string name="aa_expected">Dự kiến: %1$s</string>
+    <string name="aa_expected_lossless">%1$s · %2$s / %3$d-bit</string>
+    <string name="aa_expected_lossy">%1$s · %2$s</string>
+    <string name="aa_codec_unknown">Định dạng không rõ</string>
+    <string name="aa_chip_genuine">Chính gốc · %1$d%%</string>
+    <string name="aa_chip_flagged">Bị đánh dấu · %1$d%%</string>
+    <string name="aa_chip_expected">Đúng như dự kiến</string>
+    <string name="aa_chip_unclear">Chưa rõ</string>
+    <string name="aa_verdict_lossless">Lossless chính gốc</string>
+    <string name="aa_verdict_lossless_detail">Không có điểm cắt codec nào. Âm thanh lên tới %1$s, đúng như một bản master lossless thật.</string>
+    <string name="aa_verdict_transcode">Nguồn lossy trong tệp lossless</string>
+    <string name="aa_verdict_transcode_detail">Bộ lọc thông thấp sắc nét của codec cắt mọi thứ trên %1$s. Tệp này vốn là lossy trước khi được lưu dưới dạng lossless, nên sẽ không hay hơn bản gốc.</string>
+    <string name="aa_verdict_upsampled">Đã nâng tần số lấy mẫu, không phải hi-res thật</string>
+    <string name="aa_verdict_upsampled_detail">Âm thanh dừng ở %1$s, nên tệp hi-res này được tạo từ bản master 44.1 hoặc 48 kHz.</string>
+    <string name="aa_verdict_stream">Luồng lossy</string>
+    <string name="aa_verdict_stream_detail">%1$s vốn là định dạng lossy, và bộ mã hóa của nó cắt phần trên cùng ở %2$s. Điều đó bình thường với định dạng này.</string>
+    <string name="aa_verdict_stream_detail_full">%1$s vốn là định dạng lossy, và bản này vẫn giữ âm thanh lên tới tận %2$s.</string>
+    <string name="aa_verdict_unclear">Không thể xác định</string>
+    <string name="aa_verdict_unclear_detail">Âm thanh chỉ đạt tới %1$s, để lại quá ít dải cao để đánh giá tệp.</string>
+    <string name="aa_bit_depth">Độ sâu bit</string>
+    <string name="aa_bits">%1$d-bit</string>
+    <string name="aa_bits_used">Mọi bit đều mang âm thanh</string>
+    <string name="aa_bits_padded">Âm thanh %1$d-bit trong tệp %2$d-bit</string>
+    <string name="aa_bits_lossy">Không có, lossy</string>
+    <string name="aa_bits_lossy_sub">Âm thanh lossy không có độ sâu bit cố định</string>
+    <string name="aa_bits_float">Float</string>
+    <string name="aa_bits_decoder16">Bộ giải mã của điện thoại này chỉ cho ra 16-bit, nên không đọc được các bit thấp nhất của tệp.</string>
+    <string name="aa_bandwidth">Băng thông</string>
+    <string name="aa_bandwidth_sub">Nơi âm thanh dừng lại</string>
+    <string name="aa_bandwidth_cut">Cắt ở %1$s</string>
+    <string name="aa_stereo">Stereo</string>
+    <string name="aa_stereo_sub">Tương quan pha</string>
+    <string name="aa_mono">Mono</string>
+
+    <!-- spectrogram and spectrum -->
+    <string name="aa_spectrogram">Biểu đồ quang phổ</string>
+    <string name="aa_scale_log">Logarit</string>
+    <string name="aa_scale_linear">Tuyến tính</string>
+    <string name="aa_channel_all">Tất cả</string>
+    <string name="aa_channel_left">L</string>
+    <string name="aa_channel_right">R</string>
+    <string name="aa_inspect_hint">Chạm vào hình hoặc giữ và kéo để đọc bất kỳ điểm nào</string>
+    <string name="aa_probe">%1$s · %2$s · %3$s</string>
+    <string name="aa_spectrum">Phổ tần</string>
+    <string name="aa_spectrum_peak">Giữ đỉnh</string>
+    <string name="aa_spectrum_average">Trung bình</string>
+    <string name="aa_floor_16">Nền 16-bit</string>
+    <string name="aa_floor_24">Nền 24-bit</string>
+    <string name="aa_inspect_spectrum_hint">Chạm vào đồ thị hoặc giữ và kéo để đọc tần số</string>
+    <string name="aa_probe_spectrum">%1$s · trung bình %2$s · đỉnh %3$s</string>
+    <string name="aa_tone">Cân bằng âm sắc</string>
+    <string name="aa_tone_sub">Sub</string>
+    <string name="aa_tone_sub_range">Dưới 20 Hz</string>
+    <string name="aa_tone_bass">Trầm</string>
+    <string name="aa_tone_bass_range">20 đến 250 Hz</string>
+    <string name="aa_tone_mid">Trung</string>
+    <string name="aa_tone_mid_range">250 Hz đến 4 kHz</string>
+    <string name="aa_tone_treble">Cao</string>
+    <string name="aa_tone_treble_range">4 đến 12 kHz</string>
+    <string name="aa_tone_air">Không khí</string>
+    <string name="aa_tone_air_range">Trên 12 kHz</string>
+
+    <!-- loudness, dynamics and stereo -->
+    <string name="aa_loudness">Độ lớn âm</string>
+    <string name="aa_integrated">Tích hợp, EBU R128</string>
+    <string name="aa_range">Dải</string>
+    <string name="aa_max_momentary">Cực đại tức thời</string>
+    <string name="aa_max_short">Cực đại ngắn hạn</string>
+    <string name="aa_true_peak">Đỉnh thực</string>
+    <string name="aa_plr">Đỉnh so với độ lớn âm</string>
+    <string name="aa_suggested_gain">Độ lợi đề xuất</string>
+    <string name="aa_suggested_gain_sub">Để đạt -18 LUFS</string>
+    <string name="aa_hot_master">Master quá to: các đỉnh giữa các mẫu vượt 0 dBFS nên có thể bị cắt ở DAC hoặc sau khi tăng âm lượng và hiệu ứng.</string>
+    <string name="aa_dynamics">Độ động</string>
+    <string name="aa_dr">DR%1$d</string>
+    <string name="aa_dr_great">Rất giàu độ động</string>
+    <string name="aa_dr_good">Độ động tốt</string>
+    <string name="aa_dr_fair">Hơi nén</string>
+    <string name="aa_dr_compressed">Bị nén</string>
+    <string name="aa_dr_crushed">Bị ép nát</string>
+    <string name="aa_per_channel">L %1$s · R %2$s</string>
+    <string name="aa_peak">Đỉnh</string>
+    <string name="aa_rms">RMS</string>
+    <string name="aa_crest">Hệ số đỉnh</string>
+    <string name="aa_clipping">Méo cắt</string>
+    <string name="aa_clipping_none">Không có</string>
+    <plurals name="aa_clipped_runs">
+        <item quantity="one">%1$s đoạn bị cắt</item>
+        <item quantity="other">%1$s đoạn bị cắt</item>
+    </plurals>
+    <plurals name="aa_decoder_overs">
+        <item quantity="one">%1$s mẫu vượt mức tối đa</item>
+        <item quantity="other">%1$s mẫu vượt mức tối đa</item>
+    </plurals>
+    <string name="aa_overs">Vượt đỉnh giữa các mẫu</string>
+    <string name="aa_dc">Độ lệch DC</string>
+    <string name="aa_channel_line_left">Trái: đỉnh %1$s dBFS, RMS %2$s dBFS, hệ số đỉnh %3$s dB, DR %4$s</string>
+    <string name="aa_channel_line_right">Phải: đỉnh %1$s dBFS, RMS %2$s dBFS, hệ số đỉnh %3$s dB, DR %4$s</string>
+    <string name="aa_stereo_image">Hình ảnh stereo</string>
+    <string name="aa_corr_mono">Gần như mono</string>
+    <string name="aa_corr_safe">Rộng và an toàn trên một loa</string>
+    <string name="aa_corr_wide">Rất rộng, một phần nhỏ đi khi nghe bằng một loa</string>
+    <string name="aa_corr_phase">Ngược pha, sẽ mỏng đi khi nghe bằng một loa</string>
+    <string name="aa_balance">Cân bằng</string>
+    <string name="aa_balance_centre">Chính giữa</string>
+    <string name="aa_balance_left">L +%1$s dB</string>
+    <string name="aa_balance_right">R +%1$s dB</string>
+    <string name="aa_side_mid">Side so với mid</string>
+    <string name="aa_out_of_phase">Ngược pha</string>
+
+    <!-- mastering score -->
+    <string name="aa_mastering">Điểm mastering</string>
+    <string name="aa_out_of_100">trên 100</string>
+    <string name="aa_grade_excellent">Xuất sắc</string>
+    <string name="aa_grade_good">Tốt</string>
+    <string name="aa_grade_average">Trung bình</string>
+    <string name="aa_grade_loud">To</string>
+    <string name="aa_grade_crushed">Ép nát</string>
+    <string name="aa_score_dynamics">Độ động</string>
+    <string name="aa_score_peaks">Đỉnh</string>
+    <string name="aa_score_clipping">Méo cắt</string>
+    <string name="aa_score_part">%1$d/%2$d</string>
+    <string name="aa_mastering_note">Mục này chấm cách bài hát được master, không phải chất lượng của tệp.</string>
+
+    <!-- the file -->
+    <string name="aa_file">Tệp</string>
+    <string name="aa_codec">Codec</string>
+    <string name="aa_codec_lossless">%1$s, lossless</string>
+    <string name="aa_codec_lossy">%1$s, lossy</string>
+    <string name="aa_sample_rate">Tần số lấy mẫu</string>
+    <string name="aa_nyquist">Nyquist</string>
+    <string name="aa_file_bits">Độ sâu bit của tệp</string>
+    <string name="aa_decoded_as">Giải mã thành</string>
+    <string name="aa_decoded_8">Số nguyên 8-bit</string>
+    <string name="aa_decoded_16">Số nguyên 16-bit</string>
+    <string name="aa_decoded_24">Số nguyên 24-bit</string>
+    <string name="aa_decoded_32">Số nguyên 32-bit</string>
+    <string name="aa_decoded_float">Số thực 32-bit</string>
+    <string name="aa_bitrate">Tốc độ bit</string>
+    <string name="aa_channels">Kênh</string>
+    <string name="aa_channels_stereo">Stereo</string>
+    <string name="aa_channels_n">%1$d kênh</string>
+    <string name="aa_duration">Thời lượng</string>
+    <string name="aa_size">Dung lượng</string>
+    <string name="aa_samples">Mẫu</string>
+    <string name="aa_leading">Khoảng lặng đầu</string>
+    <string name="aa_trailing">Khoảng lặng cuối</string>
+    <string name="aa_gaps">Khoảng hở</string>
+    <string name="aa_gaps_none">Không có</string>
+    <plurals name="aa_gaps_count">
+        <item quantity="one">%1$d khoảng hở, %2$s giây</item>
+        <item quantity="other">%1$d khoảng hở, %2$s giây</item>
+    </plurals>
+    <string name="aa_tempo">Nhịp độ</string>
+    <string name="aa_key">Tông</string>
+
+    <string name="aa_how_title">Cách đo</string>
+    <string name="aa_how_body">Mọi mẫu của bài hát được giải mã ngay trên điện thoại này và đọc một lần, ở độ phân giải tối đa của bộ giải mã. Biểu đồ quang phổ dùng STFT Blackman-Harris với mỗi kênh ở một FFT riêng, được đặt sao cho sóng sin toàn thang đo đọc ra 0 dB. Độ lớn âm theo ITU-R BS.1770-4 với cổng EBU R128, dải độ lớn âm theo EBU Tech 3342, và đỉnh thực dùng bộ lọc lấy mẫu thừa 4× của tiêu chuẩn. DR là máy đo dải động của Pleasurize Music Foundation. Phép kiểm tra lossless tìm bộ lọc thông thấp dựng tường của codec trong phổ dài hạn của bài hát, còn độ sâu bit được đọc từ bit thấp nhất mà bất kỳ mẫu nào dùng.</string>
+</resources>

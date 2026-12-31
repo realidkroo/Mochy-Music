@@ -28,4 +28,5 @@
     <string name="xmix_effect_reverb">Reverb wash</string>
     <string name="xmix_effect_filter">Filter sweep</string>
     <string name="xmix_test_title">Test on this song</string>
+    <string name="transition_gapless">Gapless playback without crossfade</string>
 </resources>

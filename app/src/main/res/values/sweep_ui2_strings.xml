@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sweep2_shader_file_missing">%1$s isn\'t in the module</string>
+    <string name="sweep2_shader_file_too_big">%1$s is bigger than %2$d KB</string>
+    <string name="sweep2_shader_error_prefix">%1$s: %2$s</string>
+    <string name="sweep2_shader_convert_failed">%1$s: couldn\'t convert shader for this Android version</string>
+    <string name="sweep2_shader_nested_inputs">%1$s: nested shader inputs need Android 13</string>
+    <string name="sweep2_update_github_unreachable">Couldn\'t reach GitHub</string>
+    <string name="sweep2_update_headline">Theres an update~!</string>
+    <string name="sweep2_changelog_empty">No changelog for this release.</string>
+    <string name="sweep2_onboarding_open_failed">Couldn\'t open that file.</string>
+    <string name="sweep2_onboarding_no_songs">No songs in that file.</string>
+    <string name="sweep2_onboarding_read_failed">Couldn\'t read that file. Make sure it\'s a .csv backup.</string>
+    <string name="sweep2_playlist_load_failed">Failed to load playlist</string>
+    <string name="sweep2_autoeq_db_unreachable">Couldn\'t reach the AutoEq database</string>
+    <string name="sweep2_autoeq_load_failed">Couldn\'t load %1$s. Check your connection.</string>
+    <string name="sweep2_preview_unavailable">Audio preview unavailable</string>
+    <string name="sweep2_preview_stream_failed">Couldn\'t load audio stream for preview</string>
+    <string name="sweep2_preview_timeout">Preview timed out while loading</string>
+    <string name="sweep2_preview_format_unavailable">This track\'s audio format can\'t be previewed</string>
+    <string name="sweep2_preview_stopped">Preview stopped</string>
+    <string name="sweep2_unknown_song">Unknown song</string>
+    <string name="sweep2_import_reading_playlist">Reading \"%1$s\" on %2$s</string>
+    <string name="sweep2_playlist_not_in_library">That playlist isn\'t in your library any more.</string>
+    <string name="sweep2_check_connection_retry">Check your connection and try again.</string>
+</resources>

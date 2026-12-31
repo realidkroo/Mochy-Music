@@ -1,0 +1,358 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dev spaces -->
+    <string name="s3_dev_rate_limited">GitHub\'s rate limit is reached, try again in a few minutes</string>
+    <string name="s3_dev_donate_me">Donate me!</string>
+
+    <!-- Import source labels -->
+    <string name="s3_import_source_other">other sources</string>
+
+    <!-- Playback stream failure and banners -->
+    <string name="s3_stream_failed_reason">Stream failed: %1$s</string>
+    <string name="s3_stream_reason_no_internet">no internet connection</string>
+    <string name="s3_stream_reason_server_error">server error %1$d</string>
+    <string name="s3_stream_reason_unknown">unknown error</string>
+    <string name="s3_stream_reason_timeout">connection timed out</string>
+    <string name="s3_stream_reason_interrupted">connection interrupted</string>
+    <string name="s3_stream_reason_ssl">secure connection failed</string>
+    <string name="s3_stream_reason_not_found">stream not found</string>
+    <string name="s3_stream_reason_cache">cache error</string>
+    <string name="s3_stream_reason_stream_interrupted">stream interrupted</string>
+    <string name="s3_stream_reason_broken_file">the audio file came back broken</string>
+    <string name="s3_audio_unknown_format">unknown format</string>
+    <string name="s3_audio_cant_decode_song">This phone can\'t decode this song\'s audio (%1$s)</string>
+    <string name="s3_decoder_no_codec_available">No %1$s decoder available on this phone</string>
+    <string name="s3_decoder_no_codec_at_rate">No %1$s decoder for %2$s kHz on this phone</string>
+    <string name="s3_decoder_cant_decode_codec">This phone can\'t decode this %1$s</string>
+    <string name="s3_decoder_playing">%1$s · playing on %2$s</string>
+    <string name="s3_decoder_playing_codec">%1$s · playing in %2$s on %3$s</string>
+    <string name="s3_lyrics_synced_banner">Lyrics synced to the singing</string>
+    <string name="s3_offline_nothing_after">Offline mode: nothing after this is on your device</string>
+    <string name="s3_playing_from">Playing from %1$s</string>
+    <string name="s3_playing_from_this_device">this device</string>
+    <string name="s3_playing_from_this_device_label">This device</string>
+    <string name="s3_playing_from_downloads">your downloads</string>
+    <string name="s3_playing_from_downloads_label">Your downloads</string>
+    <string name="s3_playing_from_phone">your phone</string>
+    <string name="s3_playing_from_phone_label">Your phone</string>
+    <string name="s3_playing_from_computer">your computer</string>
+    <string name="s3_playing_from_computer_label">Your computer</string>
+    <string name="s3_fallback_trying_next">%1$s couldn\'t play this · trying %2$s</string>
+    <string name="s3_no_streaming_unplugged">streaming is unplugged in App Manager</string>
+    <string name="s3_stream_unavailable_selected">Selected stream unavailable</string>
+    <string name="s3_no_providers_youtube_off">none of your providers have it, and YouTube Music is off</string>
+    <string name="s3_all_providers_failed">every provider failed on it</string>
+    <string name="s3_lyrics_auto_listen_timeout">Listening took too long. Check your connection and try again.</string>
+    <string name="s3_lyrics_auto_listen_failed">Couldn\'t listen to this song. Check your connection and try again.</string>
+    <string name="s3_lyrics_auto_too_little">Too little of the song came through to hear the singing.</string>
+    <string name="s3_lyrics_auto_no_match">Couldn\'t match the singing to these lyrics. They may be for another version, or you can set it by hand.</string>
+
+    <!-- Queue toasts -->
+    <string name="s3_queue_added_song">Added %1$s to Queue</string>
+    <string name="s3_queue_added_songs">Added %1$d songs to Queue</string>
+    <string name="s3_queue_fallback_song">song</string>
+    <string name="s3_queue_removed_song">Removed %1$s from queue</string>
+    <string name="s3_queue_removed_songs">Removed %1$d songs from queue</string>
+
+    <!-- Playlist re-sync and account import -->
+    <string name="s3_resync_not_imported">This playlist didn\'t come from a music service, so there\'s nothing to re-sync.</string>
+    <string name="s3_resync_busy">An import is still running. Try again once it\'s done.</string>
+    <string name="s3_resync_paste_link_for">Paste a link to the playlist on %1$s.</string>
+    <string name="s3_resync_wrong_source_link">That\'s a %1$s link, but this playlist came from %2$s.</string>
+    <string name="s3_resync_spotify_limit_note">Spotify only shares a playlist\'s first %1$d songs by link. Re-sync again to sign in and check the rest.</string>
+    <string name="s3_resync_sign_in_youtube">Sign in to YouTube first, then try again.</string>
+    <string name="s3_resync_playlist_not_found">Couldn\'t find \"%1$s\" in your YouTube Music playlists.</string>
+    <string name="s3_resync_nothing_from_service">There\'s nothing from %1$s to re-sync any more.</string>
+    <string name="s3_resync_missing_from_library">Couldn\'t find %1$s in your %2$s library.</string>
+
+    <!-- Transfer export and import -->
+    <plurals name="s3_transfer_welcome_missing">
+        <item quantity="one">Welcome back! Your library is here, but 1 local song wasn\'t found on this phone.</item>
+        <item quantity="other">Welcome back! Your library is here, but %1$d local songs weren\'t found on this phone.</item>
+    </plurals>
+    <string name="s3_transfer_welcome_here">Welcome back! Your whole library is here.</string>
+    <string name="s3_transfer_export_running">An export is already running.</string>
+    <string name="s3_transfer_export_no_space">Not enough free space to export. Free up some space and try again.</string>
+    <string name="s3_transfer_export_failed">Couldn\'t export. Try picking another folder and try again.</string>
+    <string name="s3_transfer_export_failed_retry">Couldn\'t export. Try again.</string>
+    <string name="s3_transfer_export_open_failed">Couldn\'t open the file you picked. Try picking another folder.</string>
+    <string name="s3_transfer_export_empty">Export produced an empty file. Try picking another folder.</string>
+    <string name="s3_transfer_import_running">An import is already running.</string>
+    <string name="s3_transfer_import_need_space_mb">Not enough free space. Mochy needs about %1$d MB free to import this.</string>
+    <string name="s3_transfer_import_no_space_db">Not enough free space on this phone for your library database.</string>
+    <string name="s3_transfer_import_no_library">That export has no library inside. Export again from your old app.</string>
+    <string name="s3_transfer_import_cant_open">Couldn\'t open that file. Try picking it again.</string>
+    <string name="s3_transfer_import_newer">This export comes from a newer Mochy. Update Mochy first, then import it again.</string>
+    <string name="s3_transfer_import_too_old">This export is too old for Mochy to read. Update your old app, export again and import that.</string>
+    <string name="s3_transfer_import_oversized_meta">This export contains an oversized metadata entry.</string>
+    <string name="s3_transfer_import_oversized_settings">This export contains an oversized settings file.</string>
+    <string name="s3_transfer_import_expanded_too_big">This export expanded past its declared size.</string>
+    <string name="s3_transfer_import_damaged">The library in that export is damaged. Export again from your old app.</string>
+    <string name="s3_transfer_import_not_mochy">That isn\'t a Mochy export. Pick the .zip you exported from your old app.</string>
+    <string name="s3_transfer_import_no_space_finish">Not enough free space to finish importing this backup.</string>
+    <string name="s3_transfer_import_failed">Couldn\'t import that file. Try exporting again or picking the file again.</string>
+
+    <!-- Link import -->
+    <string name="s3_link_not_a_link">That doesn\'t look like a link.</string>
+    <string name="s3_link_paste_supported">Paste a Spotify, Apple Music, Tidal, Deezer, YouTube Music or SoundCloud link.</string>
+    <string name="s3_link_couldnt_reach_server">Couldn\'t reach the server - check your connection.</string>
+    <string name="s3_link_not_found_public">%1$s wasn\'t found. Is it public?</string>
+    <string name="s3_link_answered_error">%1$s answered with an error (%2$d).</string>
+    <string name="s3_link_rate_limiting">%1$s is rate-limiting us. Try again in a minute.</string>
+    <string name="s3_link_paste_spotify">Paste a Spotify playlist, album, or track link.</string>
+    <string name="s3_link_spotify_unavailable">That Spotify %1$s is private, unavailable in this region, or Spotify changed its page.</string>
+    <string name="s3_link_spotify_no_songs">That Spotify %1$s has no songs we can read.</string>
+    <string name="s3_link_spotify_public_limit">Public Spotify links only share the first %1$d songs. Sign in under Settings → Integrations → Spotify to copy the full playlist.</string>
+    <string name="s3_link_paste_apple">Paste an Apple Music playlist, album, or song link.</string>
+    <string name="s3_link_apple_open_failed">Couldn\'t open that Apple Music %1$s. Is it public?</string>
+    <string name="s3_link_apple_no_track_data">Apple Music didn\'t include track data on that page. Sign in under Integrations → Apple Music for full support.</string>
+    <string name="s3_link_apple_private_missing">That Apple Music %1$s is private or doesn\'t exist.</string>
+    <string name="s3_link_apple_no_songs">That Apple Music %1$s has no songs we can read.</string>
+    <string name="s3_link_apple_partial">Apple Music\'s web page only listed %1$d of %2$d songs. Sign in under Integrations → Apple Music for the full list.</string>
+    <string name="s3_link_paste_tidal">Paste a Tidal playlist, album, or track link.</string>
+    <string name="s3_link_tidal_read_failed">Couldn\'t read that Tidal %1$s. Make sure it\'s public, or sign in through Tidal account import.</string>
+    <string name="s3_link_paste_deezer">Paste a Deezer playlist, album, or track link.</string>
+    <string name="s3_link_deezer_track_missing">That Deezer track wasn\'t found.</string>
+    <string name="s3_link_deezer_no_songs">That Deezer %1$s has no songs we can read.</string>
+    <string name="s3_link_deezer_unreadable">Deezer sent something we couldn\'t read.</string>
+    <string name="s3_link_deezer_private">That Deezer playlist is private or doesn\'t exist.</string>
+    <string name="s3_link_deezer_error">Deezer: %1$s</string>
+    <string name="s3_link_deezer_rate_limited">Deezer is rate-limiting right now. Try again in a moment.</string>
+    <string name="s3_link_paste_youtube">Paste a YouTube or YouTube Music playlist, album, or track link.</string>
+    <string name="s3_link_youtube_dynamic_mix">That\'s a dynamic YouTube mix that changes every time - save it as a playlist first.</string>
+    <string name="s3_link_youtube_playlist_open_failed">Couldn\'t open that YouTube playlist. Is it public or unlisted?</string>
+    <string name="s3_link_youtube_playlist_empty">That YouTube playlist is empty.</string>
+    <string name="s3_link_youtube_partial">YouTube only returned the first %1$d songs of this playlist right now.</string>
+    <string name="s3_link_youtube_album_open_failed">Couldn\'t open that YouTube Music album.</string>
+    <string name="s3_link_album_empty">That album has no songs.</string>
+    <string name="s3_link_youtube_track_title">YouTube track %1$s</string>
+    <string name="s3_link_paste_soundcloud">Paste a SoundCloud playlist or album link.</string>
+    <string name="s3_link_soundcloud_unreadable">SoundCloud sent something we couldn\'t read.</string>
+    <string name="s3_link_soundcloud_no_songs">That SoundCloud playlist has no songs we can read.</string>
+    <string name="s3_link_soundcloud_private">That SoundCloud playlist is private or doesn\'t exist.</string>
+    <string name="s3_link_soundcloud_rate_limited">SoundCloud is rate-limiting us. Try again in a minute.</string>
+    <string name="s3_link_soundcloud_error">SoundCloud answered with an error (%1$d).</string>
+    <string name="s3_link_soundcloud_denied">SoundCloud didn\'t let us in. Try again in a bit.</string>
+    <string name="s3_link_soundcloud_page_changed">SoundCloud changed its page, so we can\'t read links from it right now.</string>
+    <string name="s3_link_soundcloud_playlist_name">SoundCloud playlist</string>
+
+    <!-- Account import -->
+    <string name="s3_account_cant_reach">Couldn\'t reach %1$s. Check your connection.</string>
+    <string name="s3_account_unreadable">%1$s sent something we couldn\'t read.</string>
+    <string name="s3_account_signed_out">%1$s signed you out. Sign in again.</string>
+    <string name="s3_account_forbidden">%1$s won\'t share this one (403).</string>
+    <string name="s3_account_error">%1$s answered with an error (%2$d).</string>
+    <string name="s3_account_busy">%1$s is busy right now. Try again in a minute.</string>
+    <string name="s3_account_ytm_playlists_failed">Couldn\'t read your YouTube Music playlists. Check that you\'re signed in.</string>
+    <string name="s3_account_ytm_playlist_open_failed">Couldn\'t open \"%1$s\" on YouTube Music.</string>
+    <string name="s3_account_liked_music">Liked music</string>
+
+    <!-- Discord sign-in -->
+    <string name="s3_discord_link_expired">That sign-in link had expired. Try logging in again.</string>
+    <string name="s3_discord_access_denied">You said no on Discord\'s page, so Mochy isn\'t connected.</string>
+    <string name="s3_discord_sign_in_blocked">Discord didn\'t let the sign-in through. Try again.</string>
+    <string name="s3_discord_sign_in_failed">Couldn\'t finish signing in to Discord. Check your connection and try again.</string>
+
+    <!-- Music recognition -->
+    <string name="s3_recognition_mic_permission">Microphone permission not granted</string>
+    <string name="s3_recognition_resample_failed">Failed to resample audio: %1$s</string>
+    <string name="s3_recognition_fingerprint_failed">Failed to generate fingerprint: %1$s</string>
+    <string name="s3_unknown_error">Unknown error</string>
+    <string name="s3_recognition_no_match">No matches found. Try again with clearer audio.</string>
+    <string name="s3_recognition_failed">Recognition failed</string>
+    <string name="s3_recognition_mic_unavailable">Microphone is unavailable</string>
+
+    <!-- Updater -->
+    <string name="s3_update_signature_failed">Update signature verification failed</string>
+    <string name="s3_update_file_too_big">Update file exceeds maximum allowed size</string>
+    <string name="s3_update_file_exceeded_max">Update file exceeded maximum allowed size</string>
+    <string name="s3_update_zip_extract_failed">Failed to extract zip file</string>
+    <string name="s3_update_apk_not_in_zip">Could not find APK in zip</string>
+    <string name="s3_update_apk_too_big">Update APK exceeds maximum allowed size</string>
+    <string name="s3_update_apk_exceeded_max">Update APK exceeded maximum allowed size</string>
+    <string name="s3_update_apk_signature_failed">Update APK signature verification failed</string>
+    <string name="s3_update_no_apk_attached">This release has no APK attached</string>
+    <string name="s3_update_new_features">New features and bug fixes</string>
+    <string name="s3_update_nightly_description">Bleeding-edge nightly build from main branch.</string>
+
+    <!-- Lyrics translation services -->
+    <string name="s3_translate_input_empty">Input text is empty</string>
+    <string name="s3_translate_failed_reason">Translation failed: %1$s</string>
+    <string name="s3_translate_max_retries">Max retries exceeded</string>
+    <string name="s3_translate_https_required">The API address must use HTTPS (plain http only works for your own computer or home network)</string>
+    <string name="s3_translate_parsing_failed">Parsing failed</string>
+    <string name="s3_translate_failed">Translation failed</string>
+    <string name="s3_translate_no_received">No translation received</string>
+    <string name="s3_translate_parse_failed">Failed to parse translation</string>
+
+    <!-- Profile and categories -->
+    <string name="s3_profile_all_time">ALL TIME</string>
+    <string name="s3_profile_this_month">THIS MONTH</string>
+    <string name="s3_profile_this_week">THIS WEEK</string>
+    <string name="s3_categories_title">%1$s Categories</string>
+
+    <!-- Module test diagnostics -->
+    <string name="s3_module_step_error">Error</string>
+    <string name="s3_module_step_license">License</string>
+    <string name="s3_module_step_play">Play</string>
+    <string name="s3_module_step_lyrics">Lyrics</string>
+    <string name="s3_module_step_info">Song info</string>
+    <string name="s3_module_test_license_asking">Asking for a license on this phone…</string>
+    <string name="s3_module_test_license_ok">Licensed on this phone (Widevine %1$s, %2$d keys)</string>
+    <string name="s3_module_test_play_decoding">Decoding the start of the song, muted…</string>
+    <string name="s3_module_test_play_decoded">Decoded %1$d s here (%2$s)</string>
+    <string name="s3_module_test_blocked_url">Blocked unsafe stream URL</string>
+    <string name="s3_module_test_play_timeout">Didn\'t start playing within 20 s</string>
+    <string name="s3_module_test_lyrics_asking">Asking %1$s for the lyrics…</string>
+    <string name="s3_module_test_no_lyrics">No lyrics for “%1$s”</string>
+    <string name="s3_module_test_lyrics_lines">%1$d %2$s lines · “%3$s”</string>
+    <string name="s3_module_test_timed">timed</string>
+    <string name="s3_module_test_plain">plain</string>
+    <string name="s3_module_test_info_asking">Asking %1$s about the song…</string>
+    <string name="s3_module_test_no_info">Nothing about “%1$s”</string>
+    <string name="s3_module_test_written_by">written by %1$s</string>
+    <string name="s3_module_test_says_about">says what it\'s about</string>
+    <string name="s3_module_test_empty_answer">An answer with nothing in it</string>
+    <string name="s3_navidrome_pack_missing">Navidrome pack is not installed.</string>
+    <string name="s3_navidrome_unreachable">Failed to reach Navidrome server.</string>
+
+    <!-- Misc UI -->
+    <string name="s3_state_on">ON</string>
+    <string name="s3_receipt_total">TOTAL</string>
+    <string name="s3_receipt_minutes_total">%1$s MIN · %2$s</string>
+    <string name="s3_audiolab_title_first">Audio</string>
+    <string name="s3_audiolab_title_second">Lab</string>
+    <string name="s3_provider_sign_in">SIGN IN</string>
+    <string name="s3_provider_off">OFF</string>
+    <string name="s3_local_import_song_fallback">Song</string>
+    <string name="s3_local_module_added_from_file">Added from a file</string>
+    <string name="s3_web_module_added_from">Added from %1$s</string>
+    <string name="s3_imported_playlist_fallback">Imported playlist</string>
+
+    <!-- Crossmix styles and status line -->
+    <string name="s3_crossmix_style_silk_blend">Silk blend</string>
+    <string name="s3_crossmix_style_bass_swap">Bass swap</string>
+    <string name="s3_crossmix_style_filter_sweep">Filter sweep</string>
+    <string name="s3_crossmix_style_high_pass_lift">High-pass lift</string>
+    <string name="s3_crossmix_style_echo_out">Echo out</string>
+    <string name="s3_crossmix_style_dub_throw">Dub throw</string>
+    <string name="s3_crossmix_style_reverb_wash">Reverb wash</string>
+    <string name="s3_crossmix_style_backspin">Backspin</string>
+    <string name="s3_crossmix_style_rewind_wash">Rewind wash</string>
+    <string name="s3_crossmix_style_tape_stop">Tape stop</string>
+    <string name="s3_crossmix_style_power_down">Power down</string>
+    <string name="s3_crossmix_style_loop_roll">Loop roll</string>
+    <string name="s3_crossmix_style_stutter_gate">Stutter gate</string>
+    <string name="s3_crossmix_style_riser_build">Riser build</string>
+    <string name="s3_crossmix_style_downlifter">Downlifter</string>
+    <string name="s3_crossmix_style_phaser_glide">Phaser glide</string>
+    <string name="s3_crossmix_style_lofi_melt">Lo-fi melt</string>
+    <string name="s3_crossmix_style_spatial_orbit">Spatial orbit</string>
+    <string name="s3_crossmix_style_doppler_pass">Doppler pass</string>
+    <string name="s3_crossmix_style_vocal_handoff">Vocal hand-off</string>
+    <string name="s3_crossmix_style_drop_cut">Drop cut</string>
+    <string name="s3_crossmix_style_gate_fade">Gate fade</string>
+    <string name="s3_crossmix_style_harmonic_glide">Harmonic glide</string>
+    <string name="s3_crossmix_style_breakdown_bridge">Breakdown bridge</string>
+    <string name="s3_crossmix_style_thunder_drop">Thunder drop</string>
+    <string name="s3_crossmix_style_far_away">Fade to far</string>
+    <string name="s3_crossmix_style_dampen">Dampen</string>
+    <string name="s3_crossmix_nothing_queued">Nothing queued after this song</string>
+    <string name="s3_crossmix_too_short">This song is too short to mix</string>
+    <string name="s3_crossmix_preparing_mixit">Preparing Mix It transition…</string>
+    <string name="s3_crossmix_listening">Listening to this song and the next one…</string>
+    <string name="s3_crossmix_continuous_album">Continuous album: playing straight through</string>
+    <string name="s3_crossmix_too_close">Too close to the transition point to mix this one</string>
+    <string name="s3_crossmix_bringing_tempo">Bringing this song up to the next one\'s tempo…</string>
+    <string name="s3_crossmix_matching_tempo">Matching this song to the next one\'s tempo…</string>
+    <string name="s3_crossmix_kept_own_speed">This phone kept this song at its own speed: mixing without tempo changes from now on</string>
+    <string name="s3_crossmix_getting_ready">Getting the next song ready for %1$s…</string>
+    <string name="s3_crossmix_out_audio_cant_mix">This song\'s audio (%1$s) can\'t be mixed: played through</string>
+    <string name="s3_crossmix_no_renderer">no renderer</string>
+    <string name="s3_crossmix_cant_open_next">Couldn\'t open a player for the next song: played through</string>
+    <string name="s3_crossmix_next_failed">The next song failed to load: played through</string>
+    <string name="s3_crossmix_next_audio_late">The next song\'s audio didn\'t start in time: played through</string>
+    <string name="s3_crossmix_next_late">The next song didn\'t load in time: played through</string>
+    <string name="s3_crossmix_in_audio_cant_mix">The next song\'s audio (%1$s) can\'t be mixed: played through</string>
+    <string name="s3_crossmix_next_speed_failed">The next song didn\'t start at the speed it needs: played through</string>
+    <string name="s3_crossmix_kept_next_speed">This phone kept the next song at %1$sx instead of %2$sx: mixing without tempo changes from now on</string>
+    <string name="s3_crossmix_mixing">Mixing · %1$s</string>
+    <string name="s3_crossmix_mixed">Mixed with %1$s</string>
+    <string name="s3_crossmix_stopped_early">Mix stopped early (%1$s)</string>
+    <string name="s3_crossmix_reason_item_changed">item changed</string>
+    <string name="s3_crossmix_reason_service_released">service released</string>
+    <string name="s3_crossmix_plan_at">%1$s at %2$s</string>
+    <string name="s3_crossmix_plan_mixit">Mix It</string>
+    <string name="s3_crossmix_plan_your_pick">your pick</string>
+    <string name="s3_crossmix_plan_beat_matched">beat-matched</string>
+    <string name="s3_crossmix_plan_voices_apart">voices kept apart</string>
+    <string name="s3_crossmix_plan_landing">landing on %1$s of the next</string>
+    <string name="s3_crossmix_blocker_room_guest">Following Listen 2gather host</string>
+    <string name="s3_crossmix_blocker_crossfade">A plain crossfade is running</string>
+    <string name="s3_crossmix_blocker_repeat">Repeat one plays the song straight round</string>
+    <string name="s3_crossmix_blocker_cast">Casting: Crossmix waits until you\'re back</string>
+    <string name="s3_crossmix_blocker_sleep">The sleep timer stops after this song</string>
+    <string name="s3_crossmix_blocker_fallback_auto">Unconfigured pairs use Auto Crossfade</string>
+    <string name="s3_crossmix_blocker_fallback_off">Unconfigured pairs have no transition</string>
+    <string name="s3_crossmix_blocker_crossfade_off">Crossfade is off</string>
+    <string name="s3_crossmix_blocker_mode">Crossfade is set to %1$s, not Crossmix</string>
+
+    <!-- Import fallback names and misc importer -->
+    <string name="s3_kind_playlist">playlist</string>
+    <string name="s3_kind_album">album</string>
+    <string name="s3_kind_track">track</string>
+    <string name="s3_kind_song">song</string>
+    <string name="s3_kind_named">%1$s %2$s</string>
+    <string name="s3_untitled_playlist">Untitled playlist</string>
+    <string name="s3_history_played_in_mochy">Played in Mochy</string>
+
+    <!-- Web module test and status -->
+    <string name="s3_web_account_answers">%1$s · %2$s answers</string>
+    <string name="s3_web_doesnt_play">%1$s doesn\'t play songs</string>
+    <string name="s3_web_not_on">Not on %1$s</string>
+    <string name="s3_web_step_find">Find the song</string>
+    <string name="s3_web_searching">Searching %1$s…</string>
+    <string name="s3_web_no_match">No matching recording on %1$s</string>
+    <string name="s3_web_no_stream">No playable stream</string>
+    <string name="s3_web_didnt_answer">%1$s didn\'t answer</string>
+    <string name="s3_web_stream_fallback">Stream</string>
+    <string name="s3_web_step_stream">Stream</string>
+    <string name="s3_sign_in_blocked">Blocked an unsafe sign-in page.</string>
+    <string name="s3_pack_read_failed">File couldn\'t be read or exceeds size limit</string>
+    <string name="s3_pack_no_providers">Pack declares no providers</string>
+    <string name="s3_pack_no_code_payload">Pack declares no compiled code payload</string>
+    <string name="s3_pack_signer_required">Community provider APKs need one verified signing certificate</string>
+    <string name="s3_pack_needs_android8">Community packs need Android 8 or newer</string>
+    <string name="s3_pack_no_native">Community packs can\'t bring native libraries, only packs signed by Mochy can</string>
+    <string name="s3_pack_no_code">Pack has no code in it</string>
+    <string name="s3_pack_needs_android81">This pack needs Android 8.1 or newer</string>
+
+    <!-- Script security scan details -->
+    <string name="s3_scan_file_limit">file exceeds 25 MB limit</string>
+    <string name="s3_scan_local_host">points to localhost, local network, or blocked host</string>
+    <string name="s3_scan_plain_http">uses unencrypted http://</string>
+    <string name="s3_scan_secret">carries a Mochy secret</string>
+    <string name="s3_scan_zip_entries">zip has way too many entries</string>
+    <string name="s3_scan_zip_traversal">path traversal inside zip</string>
+    <string name="s3_scan_zip_huge_entry">zip entry is suspiciously huge</string>
+    <string name="s3_scan_zip_corrupt">corrupted zip archive</string>
+    <string name="s3_scan_obfuscated">heavily obfuscated strings</string>
+    <string name="s3_scan_plain_urls">talks to plain http:// URLs</string>
+    <string name="s3_scan_rule_yt_cookies">references YouTube login cookies</string>
+    <string name="s3_scan_rule_secret_vault">targets Mochy secret storage</string>
+    <string name="s3_scan_rule_saved_tokens">targets saved account passwords/tokens</string>
+    <string name="s3_scan_rule_private_files">probes private app files</string>
+    <string name="s3_scan_rule_store_api">targets Mochy\'s own module store API</string>
+    <string name="s3_scan_rule_local_uri">uses local file:// or content:// URIs</string>
+    <string name="s3_scan_rule_local_meta">probes localhost or local metadata</string>
+    <string name="s3_scan_rule_jvm">tries to touch Android/JVM internals</string>
+    <string name="s3_scan_rule_eval">runs dynamic eval()</string>
+    <string name="s3_scan_rule_function">builds code dynamically with Function()</string>
+
+    <!-- Module skin problems -->
+    <string name="s3_skin_shader_missing">its shader %1$s isn\'t in the module, or is bigger than %2$d KB</string>
+    <string name="s3_skin_shader_file_missing">its shader file %1$s isn\'t in the module</string>
+    <string name="s3_skin_shader_too_big">its shader is bigger than %1$d KB</string>
+    <string name="s3_skin_shader_no_main">shader has no main(float2) entry point</string>
+    <string name="s3_web_offline">offline</string>
+</resources>

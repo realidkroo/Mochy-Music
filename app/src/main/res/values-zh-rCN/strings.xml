@@ -400,7 +400,7 @@
     <string name="eight_d_preset_extreme">强效</string>
     <string name="mixit_title">Mix It</string>
     <string name="mixit_beta">BETA</string>
-    <string name="mixit_menu_desc">成为你自己的 DJ — 自定义每首歌的过渡</string>
+    <string name="mixit_menu_desc">成为你自己的 DJ - 自定义每首歌的过渡</string>
     <string name="mixit_menu_active_desc">已启用 · %1$d 个自定义过渡</string>
     <string name="mixit_menu_active_default_desc">已启用 · 未配置的歌曲使用 %1$s</string>
     <string name="mixit_editor_title">过渡\n编辑器</string>

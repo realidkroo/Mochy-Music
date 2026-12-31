@@ -3,6 +3,7 @@
 package com.mochyy.mochymusic.importer
 
 import android.content.Context
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.ImportSession
 import com.mochyy.mochymusic.extensions.isUserLoggedIn
@@ -69,7 +70,7 @@ class MusicImportService @Inject constructor(
             } catch (e: Exception) {
                 Timber.e(e, "Import failed")
                 _progress.update {
-                    it.copy(isRunning = false, isDone = true, currentLabel = "", error = e.message ?: "Import failed")
+                    it.copy(isRunning = false, isDone = true, currentLabel = "", error = e.message ?: context.getString(R.string.import_sync_progress_failed))
                 }
             } finally {
                 steps.sessionId?.let { database.deleteImportSessionIfEmpty(it) }
@@ -121,7 +122,7 @@ class MusicImportService @Inject constructor(
         _progress.update {
             it.copy(
                 source = request.source,
-                currentLabel = "Reading \"${request.playlistName}\" on ${request.source.label}",
+                currentLabel = context.getString(R.string.sweep2_import_reading_playlist, request.playlistName, request.source.label),
                 resync = it.resync?.copy(playlistName = request.playlistName),
             )
         }
@@ -129,7 +130,7 @@ class MusicImportService @Inject constructor(
         try {
             val read = request.read()
             val playlist = database.playlist(request.playlistId).first()?.playlist
-                ?: throw LinkImportException("That playlist isn't in your library any more.")
+                ?: throw LinkImportException(context.getString(R.string.sweep2_playlist_not_in_library))
             // new songs go in under the import that brought the playlist so undoing it takes them too, a playlist copied from a youtube page never put its songs in the library
             val owner = database.getImportedPlaylist(playlist.id)?.sessionId
             if (owner != null) {
@@ -157,7 +158,7 @@ class MusicImportService @Inject constructor(
             val reason = when (e) {
                 is LinkImportException, is AccountImportException -> e.message
                 else -> null
-            } ?: "Check your connection and try again."
+            } ?: context.getString(R.string.sweep2_check_connection_retry)
             _progress.update { progress ->
                 progress.copy(
                     error = reason,

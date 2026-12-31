@@ -112,7 +112,7 @@ class CarLyrics(
     // only a new line is sent, a plain text change the car shows at once without any picture going over
     private suspend fun sing(song: MediaMetadata, mode: Mode) {
         val lyrics = source.load(song)?.takeIf { it.synced } ?: return
-        val title = listOf(song.title, song.artists.joinToString { it.name }).filter { it.isNotBlank() }.joinToString(" — ")
+        val title = listOf(song.title, song.artists.joinToString { it.name }).filter { it.isNotBlank() }.joinToString(" - ")
         var shownLine = Int.MIN_VALUE
         while (true) {
             val current = player()

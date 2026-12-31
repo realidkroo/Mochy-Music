@@ -323,6 +323,7 @@ class YouTubeVideoSession internal constructor(context: Context, val videoId: St
         // the biggest track the pick allows is the cap, by its own width and height, since a wide 1080p is only 800 tall
         val top = s.trackFor(capLines())
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
             .setMaxVideoSize(top?.width ?: Int.MAX_VALUE, top?.height ?: Int.MAX_VALUE)
             // exoplayer drops every size bigger than the screen by itself, so a 1080p phone never played 1440p or 4k
             .clearViewportSizeConstraints()

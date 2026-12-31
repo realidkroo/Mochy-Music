@@ -12,12 +12,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.datastore.preferences.core.Preferences
 import androidx.media3.common.MediaItem
 import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.SwipeLeftActionKey
 import com.mochyy.mochymusic.constants.SwipeRightActionKey
+import com.mochyy.mochymusic.constants.SwipeRightSecondActionKey
 import com.mochyy.mochymusic.extensions.metadata
 import com.mochyy.mochymusic.ui.menu.AddToPlaylistDialog
 import com.mochyy.mochymusic.utils.rememberEnumPreference
@@ -25,7 +25,7 @@ import com.mochyy.mochymusic.backend.CatalogBackend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-// what sliding a song row can do, picked per side in Settings > Customisation
+// what a button behind a song row can do, picked for each of the three in Settings > Customisation
 enum class SongSwipeAction(
     @StringRes val title: Int,
     @DrawableRes val icon: Int,
@@ -33,15 +33,23 @@ enum class SongSwipeAction(
     @StringRes val pillLabel: Int,
 ) {
     Library(R.string.swipe_action_library, R.drawable.library_add, SwipeSaveColor, R.string.add_to_library),
-    Queue(R.string.add_to_queue, R.drawable.queue_music, SwipeQueueColor, R.string.add_to_queue),
+    Queue(R.string.add_to_queue, R.drawable.swipe_play_last, SwipeQueueColor, R.string.add_to_queue),
     Download(R.string.action_download, R.drawable.download, SwipeDownloadColor, R.string.action_download),
-    PlayNext(R.string.play_next, R.drawable.playlist_play, SwipePlayNextColor, R.string.play_next),
+    PlayNext(R.string.play_next, R.drawable.swipe_play_next, SwipePlayNextColor, R.string.play_next),
     AddToPlaylist(R.string.add_to_playlist, R.drawable.playlist_add, SwipePlaylistColor, R.string.add_to_playlist),
     Details(R.string.swipe_action_details, R.drawable.info, SwipeDetailsColor, R.string.details),
 }
 
-val DefaultSwipeRight = SongSwipeAction.Library
-val DefaultSwipeLeft = SongSwipeAction.Queue
+val DefaultSwipeRight = SongSwipeAction.Queue
+val DefaultSwipeRightSecond = SongSwipeAction.PlayNext
+val DefaultSwipeLeft = SongSwipeAction.Download
+
+/** the second button on the left: the [picked] one, or another when the [outer] one already does that */
+fun secondSwipe(outer: SongSwipeAction, picked: SongSwipeAction): SongSwipeAction = when {
+    picked != outer -> picked
+    outer == DefaultSwipeRightSecond -> DefaultSwipeRight
+    else -> DefaultSwipeRightSecond
+}
 
 @Composable
 fun SongSwipeBox(
@@ -72,47 +80,40 @@ fun SongSwipeBox(
         )
     }
 
+    val button: @Composable (SongSwipeAction) -> SwipeAction = { songSwipe(it, library, queue, onOpenPlaylistDialog = { song -> playlistTarget = song }) }
     SwipeActionsBox(
         modifier = modifier,
         enabled = enabled,
         slab = slab,
         start = {
-            chosenSwipeAction(
-                key = SwipeRightActionKey,
-                default = DefaultSwipeRight,
-                library = library,
-                queue = queue,
-                onOpenPlaylistDialog = { playlistTarget = it },
-            )
+            val (outer) = rememberEnumPreference(SwipeRightActionKey, defaultValue = DefaultSwipeRight)
+            val (second) = rememberEnumPreference(SwipeRightSecondActionKey, defaultValue = DefaultSwipeRightSecond)
+            listOf(button(outer), button(secondSwipe(outer, second)))
         },
         end = {
-            chosenSwipeAction(
-                key = SwipeLeftActionKey,
-                default = DefaultSwipeLeft,
-                library = library,
-                queue = queue,
-                onOpenPlaylistDialog = { playlistTarget = it },
-            )
+            val (outer) = rememberEnumPreference(SwipeRightActionKey, defaultValue = DefaultSwipeRight)
+            val (second) = rememberEnumPreference(SwipeRightSecondActionKey, defaultValue = DefaultSwipeRightSecond)
+            val (last) = rememberEnumPreference(SwipeLeftActionKey, defaultValue = DefaultSwipeLeft)
+            // where a song can be taken out of the list, like your own playlist, that's always one of the buttons
+            val offered = SongSwipeAction.Library in listOf(outer, secondSwipe(outer, second), last)
+            val takeOut = if (offered) null else library().takeIf { it.removes }
+            listOfNotNull(button(last), takeOut)
         },
         content = content,
     )
 }
 
 @Composable
-private fun chosenSwipeAction(
-    key: Preferences.Key<String>,
-    default: SongSwipeAction,
+private fun songSwipe(
+    chosen: SongSwipeAction,
     library: @Composable () -> SwipeAction,
     queue: @Composable () -> SwipeAction,
     onOpenPlaylistDialog: (MediaItem) -> Unit,
-): SwipeAction {
-    val (chosen) = rememberEnumPreference(key, defaultValue = default)
-    return when (chosen) {
-        SongSwipeAction.Library -> library()
-        SongSwipeAction.Queue -> queue()
-        SongSwipeAction.Download -> downloadSwipeAction(queue().mediaItem)
-        SongSwipeAction.PlayNext -> playNextSwipeAction(queue().mediaItem)
-        SongSwipeAction.AddToPlaylist -> addToPlaylistSwipeAction(queue().mediaItem, onOpenPlaylistDialog)
-        SongSwipeAction.Details -> detailsSwipeAction(queue().mediaItem)
-    }
+): SwipeAction = when (chosen) {
+    SongSwipeAction.Library -> library()
+    SongSwipeAction.Queue -> queue()
+    SongSwipeAction.Download -> downloadSwipeAction(queue().mediaItem)
+    SongSwipeAction.PlayNext -> playNextSwipeAction(queue().mediaItem)
+    SongSwipeAction.AddToPlaylist -> addToPlaylistSwipeAction(queue().mediaItem, onOpenPlaylistDialog)
+    SongSwipeAction.Details -> detailsSwipeAction(queue().mediaItem)
 }

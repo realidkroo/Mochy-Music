@@ -106,7 +106,7 @@ internal class ModuleUpdates(
         // a module living on the home network, tailscale or this phone is checked through the client allowed to reach it
         val reach = ModuleNetworkAccess.reachOf(id)
         val through = clientFor(reach)
-        val text = runCatching { ModuleUrlGuard.fetchCappedText(through, "${source.base}/manifest.json", 256 * 1024, reach) }.getOrNull() ?: return null
+        val text = runCatching { ModuleUrlGuard.fetchCappedText(through, "${source.base}/manifest.json", 256 * 1024, reach, id) }.getOrNull() ?: return null
         if (fingerprint(text) == source.fingerprint) return Result.success(null)
         val manifest = WebModuleManifest.parse(text) ?: return null
         return Result.success(ModuleUpdate(manifest.version.takeIf { it.isNotBlank() && it != installedVersion }))

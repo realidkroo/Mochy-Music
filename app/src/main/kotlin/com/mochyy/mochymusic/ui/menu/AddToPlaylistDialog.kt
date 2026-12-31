@@ -76,12 +76,11 @@ private const val RecentCount = 4
 // add to playlist as a sheet, a search field, the playlists used most recently, all the others and create playlist pinned below, shown through the popup system over whatever menu opened it, and the top song gives a playlist made right here its cover colours
 /** The top toast for songs just added to [playlist]: what went in, and Undo (not for a synced playlist, which YouTube has already been told about). */
 
-/** [context] words the toast in the app language; callers that cannot give one get the English wording. */
 internal fun announceAddedToPlaylist(
     database: com.mochyy.mochymusic.db.MusicDatabase,
     playlist: Playlist,
     ids: List<String>,
-    context: android.content.Context? = null,
+    context: android.content.Context,
 ) {
     if (ids.isEmpty()) return
     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
@@ -89,21 +88,15 @@ internal fun announceAddedToPlaylist(
         val name = playlist.playlist.name
         com.mochyy.mochymusic.ui.component.TopToaster.show(
             text =
-                if (context != null) {
-                    if (ids.size == 1) {
-                        context.getString(R.string.pc_added_one, first?.title ?: context.getString(R.string.pc_song_fallback), name)
-                    } else {
-                        context.getString(R.string.pc_added_many, ids.size, name)
-                    }
-                } else if (ids.size == 1) {
-                    "Added ${first?.title ?: "song"} to $name"
+                if (ids.size == 1) {
+                    context.getString(R.string.pc_added_one, first?.title ?: context.getString(R.string.pc_song_fallback), name)
                 } else {
-                    "Added ${ids.size} songs to $name"
+                    context.getString(R.string.pc_added_many, ids.size, name)
                 },
             thumbnail = first?.thumbnailUrl,
             iconRes = R.drawable.playlist_add,
-            actionLabel = if (playlist.playlist.browseId == null) (context?.getString(R.string.undo) ?: "Undo") else null,
-            onAction = { database.query { removeAddedSongs(playlist.id, ids, playlist.songCount) } },
+            actionLabel = if (playlist.playlist.browseId == null) context.getString(R.string.undo) else null,
+            onAction = { database.query { ids.chunked(500).forEach { removeAddedSongs(playlist.id, it, playlist.songCount) } } },
         )
     }
 }
@@ -127,15 +120,15 @@ internal suspend fun addToPlaylistKeepingSync(
 
     // a playlist you collaborate on reads as not editable (only its owner gets youtube's edit header) but takes your songs, and one that refuses them keeps them pending
     if (browseId == null) {
-        val nonLocal = database.getSongsByIds(ids).filterNot { it.song.isLocal }.map { it.toMediaMetadata() }
+        val nonLocal = ids.chunked(500).flatMap { database.getSongsByIds(it) }.filterNot { it.song.isLocal }.map { it.toMediaMetadata() }
         if (nonLocal.isNotEmpty()) {
             ServiceSyncEngine.from(context)?.pushPlaylistTracksAddedIfLinked(playlist.id, nonLocal)
         }
         return
     }
 
-    // skip device-local files — never send local audio file IDs to YouTube
-    val nonLocalIds = database.getSongsByIds(ids)
+    // skip device-local files - never send local audio file IDs to YouTube
+    val nonLocalIds = ids.chunked(500).flatMap { database.getSongsByIds(it) }
         .filterNot { it.song.isLocal || it.song.localUri != null }
         .map { it.id }
     if (nonLocalIds.isEmpty()) return
@@ -219,6 +212,7 @@ fun AddToPlaylistDialog(
     viewModel: PlaylistsViewModel = hiltViewModel(),
     topSongId: String? = null,
     topSongArtworkUrl: String? = null,
+    onChooseDestination: ((Playlist) -> Unit)? = null,
 ) {
     val database = LocalDatabase.current
     val menuState = LocalMenuState.current
@@ -239,14 +233,19 @@ fun AddToPlaylistDialog(
     // This sheet's own handle, for closing exactly it: Create playlist opens over it.
     val sheet = remember { arrayOfNulls<PopupSheetHandle>(1) }
 
-    val pick: (Playlist) -> Unit = { playlist ->
+    val pick: (Playlist) -> Unit = pick@{ playlist ->
+        if (onChooseDestination != null) {
+            sheet[0]?.dismiss()
+            onChooseDestination(playlist)
+            return@pick
+        }
         selectedPlaylist = playlist
         scope.launch(Dispatchers.IO) {
             if (songIds == null) {
                 songIds = currentOnGetSong(playlist)
             }
             val ids = songIds.orEmpty()
-            duplicates = database.playlistDuplicates(playlist.id, ids)
+            duplicates = ids.chunked(500).flatMap { database.playlistDuplicates(playlist.id, it) }
             if (duplicates.isNotEmpty()) {
                 showDuplicate = true
             } else {

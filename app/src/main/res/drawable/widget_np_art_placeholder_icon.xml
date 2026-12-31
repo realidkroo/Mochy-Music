@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the artwork slot with nothing playing: the dark tile with the mochy mark centred, like the turntable's default art -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/widget_np_art_placeholder" />
+    <!-- centred app icon, sized up so the mark reads at small widget sizes -->
+    <item
+        android:width="150dp"
+        android:height="150dp"
+        android:drawable="@drawable/ic_launcher_foreground"
+        android:gravity="center" />
+</layer-list>

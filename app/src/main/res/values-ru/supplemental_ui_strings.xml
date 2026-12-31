@@ -20,7 +20,7 @@
     <string name="supplemental_add_songs_failed">Не удалось добавить эти треки. Попробуйте снова.</string>
     <string name="supplemental_update_personal">Доступно обновление, %1$s!</string>
     <string name="supplemental_update_changes">Что нового в %1$s</string>
-    <string name="supplemental_update_install_target">К установке —</string>
+    <string name="supplemental_update_install_target">К установке -</string>
     <string name="supplemental_update_downloading">Скачивание… %1$d%%</string>
     <string name="supplemental_update_no_apk">В этом релизе нет APK</string>
     <string name="supplemental_install_here">Установить здесь</string>

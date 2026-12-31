@@ -2,7 +2,9 @@
 
 package com.mochyy.mochymusic.importer.account
 
+import android.content.Context
 import android.util.Base64
+import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.importer.ImportedTrack
 import com.mochyy.mochymusic.importer.array
 import com.mochyy.mochymusic.importer.dateMs
@@ -20,7 +22,7 @@ private const val LIKED_ID = "tidal:favorites"
 object TidalConnector : AccountConnector {
     private val FallbackCountries = listOf("US", "GB", "DE", "NO")
 
-    override suspend fun connect(credentials: CapturedCredentials): AccountLibrary? {
+    override suspend fun connect(credentials: CapturedCredentials, context: Context): AccountLibrary? {
         for (token in credentials.untriedBearers("tidal.com")) {
             val auth = mapOf("Authorization" to "Bearer $token")
             val response = AccountHttp.get("$API/sessions", auth, SERVICE)
@@ -30,7 +32,7 @@ object TidalConnector : AccountConnector {
                     val userId = session?.idString("userId") ?: jwtUser(token)?.first
                     val country = session?.string("countryCode") ?: jwtUser(token)?.second ?: probeCountry(auth, userId)
                     if (userId != null && country != null) {
-                        return TidalLibrary(auth, userId, country, fetchAccountName(auth, userId, country))
+                        return TidalLibrary(auth, userId, country, context, fetchAccountName(auth, userId, country))
                     }
                     credentials.markTried(token)
                 }
@@ -49,7 +51,7 @@ object TidalConnector : AccountConnector {
                     if (userId != null) {
                         val country = jwtCountry?.takeIf { probeValid(auth, userId, it) } ?: probeCountry(auth, userId)
                         if (country != null) {
-                            return TidalLibrary(auth, userId, country, fetchAccountName(auth, userId, country))
+                            return TidalLibrary(auth, userId, country, context, fetchAccountName(auth, userId, country))
                         }
                     }
                     credentials.markTried(token)
@@ -101,20 +103,29 @@ private class TidalLibrary(
     private val headers: Map<String, String>,
     private val userId: String,
     private val country: String,
+    private val context: Context,
     override val accountName: String? = null,
 ) : AccountLibrary {
 
     override suspend fun playlists(): List<RemotePlaylist> {
         val likedTotal = AccountHttp.getJson("$API/users/$userId/favorites/tracks?limit=1&countryCode=$country", headers, SERVICE)
             ?.long("totalNumberOfItems")?.toInt()
-        val result = mutableListOf(RemotePlaylist(LIKED_ID, "My Tracks", likedTotal, subtitle = "Your favorite tracks", isLiked = true))
+        val result = mutableListOf(
+            RemotePlaylist(
+                LIKED_ID,
+                context.getString(R.string.msg_tidal_my_tracks),
+                likedTotal,
+                subtitle = context.getString(R.string.msg_tidal_favorite_tracks),
+                isLiked = true,
+            ),
+        )
         val seen = HashSet<String>()
 
         forEachPage("$API/users/$userId/playlists?countryCode=$country", pageSize = 50) { item ->
             item.toPlaylist(subtitle = null)?.takeIf { seen.add(it.id) }?.let { result += it }
         }
         forEachPage("$API/users/$userId/favorites/playlists?countryCode=$country", pageSize = 50) { entry ->
-            entry["item"].obj()?.toPlaylist(subtitle = "Saved playlist")?.takeIf { seen.add(it.id) }?.let { result += it }
+            entry["item"].obj()?.toPlaylist(subtitle = context.getString(R.string.msg_tidal_saved_playlist))?.takeIf { seen.add(it.id) }?.let { result += it }
         }
         return result
     }
@@ -152,7 +163,7 @@ private class TidalLibrary(
             ?: string("image")?.let { "https://resources.tidal.com/images/${it.replace('-', '/')}/750x500.jpg" }
         return RemotePlaylist(
             id = id,
-            name = string("title") ?: "Untitled playlist",
+            name = string("title") ?: context.getString(R.string.msg_untitled_playlist),
             trackCount = long("numberOfTracks")?.toInt(),
             subtitle = subtitle,
             coverUrl = cover,

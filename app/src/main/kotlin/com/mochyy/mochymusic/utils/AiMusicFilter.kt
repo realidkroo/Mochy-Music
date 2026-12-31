@@ -3,8 +3,6 @@
 package com.mochyy.mochymusic.utils
 
 import android.content.Context
-import android.content.SharedPreferences
-import androidx.core.content.edit
 import androidx.media3.common.MediaItem
 import com.mochyy.mochymusic.constants.DisableAiFilterKey
 import com.mochyy.mochymusic.db.entities.Song
@@ -16,80 +14,37 @@ import com.mochyy.mochymusic.module.catalog.CatalogItem
 import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.isAiGeneratedText
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** keeps ai-made music out of what youtube picks for you: songs whose names say so, and artists you marked as ai yourself */
 object AiMusicFilter {
     const val PREFS_NAME = "ai_artists"
-    private const val KEY_ARTISTS = "artists"
-
-    // each marked artist is saved as its key, a tab, then its name, so the settings sheet can list them by name
-    private const val SEPARATOR = '\t'
 
     private lateinit var appContext: Context
-    private lateinit var prefs: SharedPreferences
-
-    @Volatile
-    private var cached: Marked? = null
+    private val marks = ArtistMarks(PREFS_NAME)
 
     // ticks on every mark and unmark, so the settings page and its sheet can show the new list
-    private val changeCount = MutableStateFlow(0)
-    val changes: StateFlow<Int> get() = changeCount
-
-    // keys are the artist's youtube id, or its lowercased name when youtube gave none
-    private class Marked(val byKey: Map<String, String>) {
-        val names: Set<String> = byKey.values.mapTo(HashSet()) { it.trim().lowercase() }
-    }
+    val changes: StateFlow<Int> get() = marks.changes
 
     fun init(context: Context) {
         appContext = context.applicationContext
-        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        marks.init(context)
     }
 
     // the setting stores the filter being switched off, so it's on until someone turns it off
     val isOn: Boolean get() = !appContext.dataStore.get(DisableAiFilterKey, false)
 
     // artist key to name, for the settings sheet
-    val artists: Map<String, String> get() = marked().byKey
-
-    private fun marked(): Marked = cached ?: synchronized(this) {
-        cached ?: Marked(
-            prefs.getStringSet(KEY_ARTISTS, null).orEmpty().associate { entry ->
-                entry.substringBefore(SEPARATOR) to entry.substringAfter(SEPARATOR)
-            },
-        ).also { cached = it }
-    }
+    val artists: Map<String, String> get() = marks.artists
 
     // gives back the keys that weren't marked before, so an undo only takes those back out
-    @Synchronized
-    fun mark(artists: List<MediaMetadata.Artist>): Set<String> {
-        val before = this.artists
-        val added = artists.filter { it.name.isNotBlank() }.associate { keyFor(it.id, it.name) to it.name.trim() } - before.keys
-        if (added.isNotEmpty()) save(before + added)
-        return added.keys
-    }
+    fun mark(artists: List<MediaMetadata.Artist>): Set<String> = marks.mark(artists)
 
-    @Synchronized
-    fun unmark(keys: Collection<String>) = save(artists - keys.toSet())
+    fun unmark(keys: Collection<String>) = marks.unmark(keys)
 
-    private fun save(next: Map<String, String>) {
-        cached = Marked(next)
-        prefs.edit { putStringSet(KEY_ARTISTS, next.mapTo(HashSet()) { (key, name) -> "$key$SEPARATOR$name" }) }
-        changeCount.value++
-    }
+    private fun isMarked(id: String?, name: String) = marks.isMarked(id, name)
 
-    private fun keyFor(id: String?, name: String) = id?.takeIf { it.isNotBlank() } ?: name.trim().lowercase()
-
-    // an artist with an id only matches by id, so a real artist who shares a name with a marked one stays
-    private fun isMarked(id: String?, name: String): Boolean {
-        val marked = marked()
-        if (marked.byKey.isEmpty()) return false
-        if (!id.isNullOrBlank()) return id in marked.byKey
-        return name.trim().lowercase() in marked.names
-    }
-
-    private fun anyMarked(artists: List<CatalogArtistRef>?) = artists.orEmpty().any { isMarked(it.id, it.name) }
+    private fun anyMarked(artists: List<CatalogArtistRef>?) = marks.anyMarked(artists)
 
     fun looksAi(item: CatalogItem): Boolean = isAiGeneratedText(item.title) || when (item) {
         is SongItem -> isAiGeneratedText(item.album?.name) || item.artists.any { isAiGeneratedText(it.name) } || anyMarked(item.artists)

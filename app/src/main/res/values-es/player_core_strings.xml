@@ -64,8 +64,8 @@
     <string name="pc_hero_from_import">De tus importaciones</string>
     <string name="pc_hero_recommended_from">Recomendado desde</string>
     <string name="pc_hero_view">Ver</string>
-    <string name="pc_hero_roll">¡¡girar!!</string>
-    <string name="pc_hero_rolling">¡¡girando!!</string>
+    <string name="pc_hero_roll">¡¡Girar!!</string>
+    <string name="pc_hero_rolling">¡¡Girando!!</string>
     <string name="pc_hero_nothing_yet">Nada por aquí aún</string>
     <string name="pc_hero_play_something">Reproduce algo y aparecerá aquí</string>
     <string name="pc_about">Acerca de</string>
@@ -187,7 +187,7 @@
     <string name="pc_stat_semitones">%1$s semitonos</string>
     <string name="pc_stat_rs_mochy">Mochy Hi-Fi, ventana sinc (Kaiser)</string>
     <string name="pc_stat_passband">Banda de paso</string>
-    <string name="pc_stat_flat_to">plano hasta %1$s</string>
+    <string name="pc_stat_flat_to">Plano hasta %1$s</string>
     <string name="pc_stat_stopband">−%1$d dB banda atenuada, 32-bit flotante</string>
     <string name="pc_stat_taps">Taps</string>
     <string name="pc_stat_per_sample">%1$d por muestra</string>
@@ -270,4 +270,16 @@
         <item quantity="many">%1$d importaciones previas requieren sus enlaces.</item>
         <item quantity="other">%1$d importaciones previas requieren sus enlaces.</item>
     </plurals>
+    <string name="pc_provider_search_title">Buscar en el proveedor</string>
+    <string name="pc_provider_search_hint">Encuentra la canción exacta en un proveedor y fuerza la reproducción desde el inicio.</string>
+    <string name="pc_provider_search_placeholder">Buscar canción o artista…</string>
+    <string name="pc_provider_search_direct">Forzar coincidencia de “%1$s” en %2$s</string>
+    <string name="pc_provider_search_direct_sub">Envía esta consulta exacta directo al proveedor y reproduce desde 0:00</string>
+    <string name="pc_provider_search_empty">No se encontraron coincidencias. Edita el título o prueba con otro proveedor.</string>
+    <string name="pc_provider_search_no_providers">Activa un proveedor de fuentes en Módulos para buscar aquí.</string>
+    <string name="pc_lyrics_reading_source">Pronunciación</string>
+    <string name="pc_lyrics_reading_in_hangul">%1$s, en hangul</string>
+    <string name="pc_lyrics_reading_note">La pronunciación se calcula automáticamente, así que algunas palabras pueden no coincidir con cómo se cantan realmente.</string>
+    <string name="pc_stat_source_loudness">Sonoridad de origen</string>
+    <string name="pc_stat_off">Desactivado</string>
 </resources>

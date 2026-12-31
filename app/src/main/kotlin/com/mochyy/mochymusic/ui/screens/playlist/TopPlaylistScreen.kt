@@ -109,7 +109,7 @@ fun TopPlaylistScreen(
     val filteredSongs = remember(all, query.text) {
         val q = query.text.trim()
         if (q.isEmpty()) all else all.filter { song ->
-            song.title.contains(q, true) || song.artists.any { it.name.contains(q, true) }
+            song.matchesMetadata(q)
         }
     }
     LaunchedEffect(filteredSongs) {
@@ -118,6 +118,7 @@ fun TopPlaylistScreen(
 
     val totalSeconds = remember(all) { all.sumOf { it.song.duration } }
     val featuredArtists = rememberFeaturedArtists(all, { all.flatMap { it.artists } }, id = { it.id }, name = { it.name })
+    val downloadUtil = com.mochyy.mochymusic.LocalDownloadUtil.current
     val downloadState = rememberSongsDownloadState(remember(all) { all.map { it.song.id } })
     var showRemoveDownloadDialog by remember { mutableStateOf(false) }
     val isThisQueue = queueTitle == name
@@ -144,7 +145,7 @@ fun TopPlaylistScreen(
                 }
                 TextButton(onClick = {
                     showRemoveDownloadDialog = false
-                    toggleSongsDownload(context, all, Download.STATE_COMPLETED)
+                    toggleSongsDownload(downloadUtil, all, Download.STATE_COMPLETED)
                 }) {
                     Text(text = stringResource(android.R.string.ok))
                 }
@@ -164,10 +165,10 @@ fun TopPlaylistScreen(
         onShuffleClick = { play(shuffled = true) },
         query = query,
         onQueryChange = { query = it },
-        searchPlaceholder = "Search your top songs",
+        searchPlaceholder = stringResource(R.string.ui_search_top_songs),
         onBackClick = { navController.navigateUp() },
         onBackLongClick = { navController.backToMain() },
-        creator = "mochy",
+        creator = stringResource(R.string.app_name),
         onMoreClick = {
             menuState.show {
                 TopPlaylistMenu(
@@ -177,7 +178,7 @@ fun TopPlaylistScreen(
                         if (downloadState == Download.STATE_COMPLETED) {
                             showRemoveDownloadDialog = true
                         } else {
-                            toggleSongsDownload(context, all, downloadState)
+                            toggleSongsDownload(downloadUtil, all, downloadState)
                         }
                     },
                     onDismiss = menuState::dismiss,

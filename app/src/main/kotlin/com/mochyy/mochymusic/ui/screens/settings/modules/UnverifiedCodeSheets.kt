@@ -1,10 +1,9 @@
-// the warnings around script modules signed by someone else: turning the bypass on in security & privacy, and adding one while it's on
+// duration and per-install consent for isolated zip code
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -17,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
+import com.mochyy.mochymusic.ui.motion.tween
 
 /** asks twice before code signed by someone else may run: how long for, then a typed yes; [onAllowed] gets whether it ends after a week */
 internal fun PopupSheetState.showAllowUnverifiedSheet(onAllowed: (forAWeek: Boolean) -> Unit) {
@@ -36,17 +36,12 @@ internal fun PopupSheetState.showAllowUnverifiedSheet(onAllowed: (forAWeek: Bool
 internal fun PopupSheetState.showUnverifiedModuleSheet(moduleName: String, author: String?, onAccepted: () -> Unit) {
     var sheet: PopupSheetHandle? = null
     sheet = showWithHandle {
-        val name = moduleName.forPhrase()
-        val maker = author?.forPhrase()?.takeIf { it.isNotEmpty() }
-        val phrase = if (maker != null) {
-            stringResource(R.string.unverified_add_phrase, name, maker)
-        } else {
-            stringResource(R.string.unverified_add_phrase_no_author, name)
-        }
+        val name = listOfNotNull(moduleName, author).joinToString(" · ") { it.forPhrase() }
+        val phrase = stringResource(R.string.module_accept_risk)
         TypedWarningContent(
             title = stringResource(R.string.unverified_add_title),
-            body = stringResource(R.string.unverified_add_body),
-            prompt = phrase,
+            body = stringResource(R.string.module_untrusted_detail, name),
+            prompt = stringResource(R.string.warning_type_this, phrase),
             phrase = phrase,
             onMatched = {
                 sheet?.dismiss()
@@ -70,18 +65,18 @@ private fun AllowUnverifiedContent(onAllowed: (Boolean) -> Unit, onCancel: () ->
         if (picked == null) {
             ChoiceWarningContent(
                 title = stringResource(R.string.unverified_sure_title),
-                body = stringResource(R.string.unverified_sure_body),
+                body = stringResource(R.string.module_isolated_warning),
                 choices = listOf(
                     WarningChoice(R.drawable.ic_module_plug, stringResource(R.string.unverified_for_a_week)) { forAWeek = true },
-                    WarningChoice(R.drawable.ic_module_plug, stringResource(R.string.unverified_keep_on)) { forAWeek = false },
+                    WarningChoice(R.drawable.ic_module_plug, stringResource(R.string.module_until_disabled)) { forAWeek = false },
                 ),
                 onGoBack = onCancel,
             )
         } else {
-            val phrase = stringResource(R.string.unverified_allow_phrase)
+            val phrase = stringResource(R.string.module_allow_scripts)
             TypedWarningContent(
                 title = stringResource(R.string.unverified_sure_title),
-                body = stringResource(R.string.unverified_sure_body),
+                body = stringResource(if (picked) R.string.module_grant_week else R.string.module_grant_ongoing),
                 prompt = stringResource(R.string.warning_type_this, phrase),
                 phrase = phrase,
                 onMatched = { onAllowed(picked) },
@@ -92,4 +87,4 @@ private fun AllowUnverifiedContent(onAllowed: (Boolean) -> Unit, onCancel: () ->
 }
 
 // a name from a manifest made easy to type: one line, no control characters, not endless
-private fun String.forPhrase(): String = filterNot { it.isISOControl() }.replace(Regex("\\s+"), " ").trim().take(40).trim()
+private fun String.forPhrase(): String = filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }.replace(Regex("\\s+"), " ").trim().take(40).trim()
