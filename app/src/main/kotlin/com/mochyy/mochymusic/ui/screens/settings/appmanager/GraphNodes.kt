@@ -1,4 +1,4 @@
-// the node cards on the app manager's canvas: rectangular ports, fade-on-focus labels, offline mochy morph, compact stacks and hold-to-delete
+// the cards on the app manager's canvas: you, the mode, the packs and every slot, and the shell that lets each be tapped, held, dragged or deleted
 
 package com.mochyy.mochymusic.ui.screens.settings.appmanager
 
@@ -6,8 +6,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -31,10 +29,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -69,6 +67,8 @@ import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.modules.graph.SplitNodes
 import com.mochyy.mochymusic.modules.graph.SlotView
 import com.mochyy.mochymusic.modules.graph.StackRow
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -105,7 +105,7 @@ internal fun GraphNode(
     val currentOnDelete by rememberUpdatedState(onDelete)
 
     // key strictly on id so recompositions while holding or dragging never cancel the active gesture
-    val drag = Modifier.pointerInput(id) {
+    val drag = remember(id, state) { Modifier.pointerInput(id) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val childConsumedDown = down.isConsumed
@@ -211,12 +211,12 @@ internal fun GraphNode(
                 }
             }
         }
-    }
+    } }
 
-    val isHeldOrDragged = state.draggingNode == id || state.heldNode == id
-    val isOverDelete = state.draggingNode == id && state.overDeleteZone
-    val wireDrag = state.wireDrag
-    val dimForCompat = wireDrag != null && !isCompatibleNode(id, wireDrag)
+    // read through derived states, so picking one node up or pulling a cable doesn't recompose every other card
+    val isHeldOrDragged by remember(id, state) { derivedStateOf { state.draggingNode == id || state.heldNode == id } }
+    val isOverDelete by remember(id, state) { derivedStateOf { state.draggingNode == id && state.overDeleteZone } }
+    val dimForCompat by remember(id, state) { derivedStateOf { state.wireDrag?.let { id != it.from && id !in it.fits } == true } }
     val scale by animateFloatAsState(
         when {
             isOverDelete -> 0.90f
@@ -246,70 +246,6 @@ internal fun GraphNode(
                 alpha = nodeAlpha
             },
     ) { content(drag, holder) }
-}
-
-// true when this node owns or can accept the cable currently being dragged
-private fun isCompatibleNode(nodeId: String, drag: WireDrag): Boolean {
-    if (nodeId == drag.from) return true
-    if (drag.fromInput) return nodeId == GraphRules.feederOf(drag.from)?.first
-    return GraphRules.targetOf(drag.from, drag.socket) == nodeId
-}
-
-/** a horizontal rectangular spine port connecting user -> mode -> modulepack/mochy */
-@Composable
-internal fun SpinePort(key: String, holder: NodeCoords, state: GraphEditorState, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(width = 24.dp, height = 6.dp)
-            .onPlaced { coords ->
-                val node = holder.coords ?: return@onPlaced
-                val center = node.localPositionOf(coords, Offset(coords.size.width / 2f, coords.size.height / 2f))
-                if (state.sockets[key] != center) state.sockets[key] = center
-            }
-            .clip(RoundedCornerShape(3.dp))
-            .background(GraphColors.Flow),
-    )
-}
-
-/** a vertical rectangular node port; grows and lights up when a compatible cable is being dragged */
-@Composable
-internal fun RectPort(
-    key: String,
-    holder: NodeCoords,
-    state: GraphEditorState,
-    color: Color,
-    compatible: Boolean = false,
-    modifier: Modifier = Modifier,
-    width: Dp = 8.dp,
-    height: Dp = 18.dp,
-    touchWidth: Dp = 28.dp,
-    touchHeight: Dp = 28.dp,
-    contentAlignment: Alignment = Alignment.Center,
-    drag: Modifier = Modifier,
-) {
-    val scale by animateFloatAsState(if (compatible) 1.28f else 1f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "portScale")
-    Box(
-        modifier
-            .size(width = touchWidth, height = touchHeight)
-            .then(drag),
-        contentAlignment = contentAlignment,
-    ) {
-        Box(
-            Modifier
-                .onPlaced { coords ->
-                    val node = holder.coords ?: return@onPlaced
-                    val center = node.localPositionOf(coords, Offset(coords.size.width / 2f, coords.size.height / 2f))
-                    if (state.sockets[key] != center) state.sockets[key] = center
-                }
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .size(width = width, height = height)
-                .clip(RoundedCornerShape(3.dp))
-                .background(color),
-        )
-    }
 }
 
 @Composable
@@ -483,91 +419,6 @@ internal fun PacksNodeFace(
     }
 }
 
-/** one output port on a node's dock: the socket it sends down, the word beside it, and the slot its cable belongs to */
-internal class DockPort(val socket: String, val label: String, val slot: Slot)
-
-// tidy rectangular port dock: labels stay hidden at rest and smoothly fade in on hold, focus or a cable that fits
-@Composable
-private fun PortDock(
-    owner: String,
-    ports: List<DockPort>,
-    offline: Boolean,
-    plugged: Set<String>,
-    socketDrag: (String) -> Modifier,
-    holder: NodeCoords,
-    state: GraphEditorState,
-    labelGap: Dp = 6.dp,
-) {
-    val activeFocus = state.activeFocusSlot()
-    val ownerSlot = SplitNodes.slotOf(owner)
-    val wireDrag = state.wireDrag
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(
-            Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(GraphColors.PortDock)
-                .padding(vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            ports.forEach { port ->
-                val target = GraphRules.targetOf(owner, port.socket)
-                val compatible = wireDrag?.fitsOutput(owner, port.socket) == true
-                val color = GraphColors.of(port.slot)
-                RectPort(
-                    key = state.outKey(owner, port.socket),
-                    holder = holder,
-                    state = state,
-                    color = when {
-                        compatible -> color
-                        offline && port.slot.online -> GraphColors.PortIdle.copy(alpha = 0.35f)
-                        target in plugged -> color
-                        else -> color.copy(alpha = 0.35f)
-                    },
-                    compatible = compatible,
-                    width = 8.dp,
-                    height = 14.dp,
-                    touchWidth = 28.dp,
-                    touchHeight = 26.dp,
-                    drag = socketDrag(port.socket),
-                )
-            }
-        }
-        Box(Modifier.width(0.dp).wrapContentWidth(Alignment.Start, unbounded = true)) {
-            Column(Modifier.padding(start = labelGap)) {
-                ports.forEach { port ->
-                    val showText = state.holdingPortDock || activeFocus == port.slot || (ownerSlot != null && activeFocus == ownerSlot) || wireDrag?.slot == port.slot
-                    PortFadeLabel(port.label, visible = showText, height = 26.dp)
-                }
-            }
-        }
-    }
-}
-
-// clean fade-only label beside a rectangular port; alpha is read in graphicsLayer so it stays smooth
-@Composable
-private fun PortFadeLabel(text: String, visible: Boolean, height: Dp) {
-    val labelAlpha by animateFloatAsState(if (visible) 1f else 0f, tween(180), label = "portText")
-    Box(
-        Modifier
-            .height(height)
-            .graphicsLayer { alpha = labelAlpha },
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text,
-            fontFamily = InterFontFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = 10.sp,
-            color = Color.White.copy(alpha = 0.85f),
-            maxLines = 1,
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(GraphColors.PortDock.copy(alpha = 0.92f))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        )
-    }
-}
-
 @Composable
 private fun OfflineMochyRow() {
     Row(
@@ -647,16 +498,18 @@ internal fun SlotNodeFace(
         view.rows.size == 1 -> stringResource(R.string.graph_installed)
         else -> pluralStringResource(R.plurals.graph_stacked, view.rows.size, view.rows.size)
     }
-    val wireDrag = state.wireDrag
-    val inputCompatible = wireDrag != null && !wireDrag.fromInput && GraphRules.targetOf(wireDrag.from, wireDrag.socket) == slot.nodeId
+    val inputCompatible = state.wireDrag?.fitsInput(slot.nodeId) == true
     val inputColor = when {
         inputCompatible -> GraphColors.of(slot)
         view.live && !offlineDim -> GraphColors.of(slot)
         else -> GraphColors.PortIdle
     }
-    // a split slot sends a cable to each source as well as to its child slots
-    val ports = slot.children.map { DockPort(it.wire, stringResource(it.socketLabel), it) } +
-        if (view.split) view.rows.map { DockPort(it.id, it.name, slot) } else emptyList()
+    // a split slot sends a cable to each source as well as to its child slots, a folded stream sends its sound on by itself
+    val ports = slot.children.map { DockPort(it.wire, stringResource(it.socketLabel), it) } + when {
+        view.split -> view.rows.map { DockPort(it.id, it.name, slot) }
+        slot == Slot.Stream -> listOf(DockPort(SplitNodes.AudioSocket, stringResource(R.string.settings_audio_lab_category), slot))
+        else -> emptyList()
+    }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         // left rectangular input port docked cleanly against the card with a generous touch target
@@ -684,7 +537,8 @@ internal fun SlotNodeFace(
             }
             if (slot.switchOnly) {
                 Text(stringResource(slot.hint), fontFamily = InterFontFamily, fontSize = 11.sp, lineHeight = 14.sp, color = GraphColors.Soft, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            } else {
+            } else if (!view.split || view.rows.isEmpty()) {
+                // split, the sources are cards of their own beside this one
                 SlotRowsPreview(view, onOpenSheet, onReorder, onManage)
             }
         }

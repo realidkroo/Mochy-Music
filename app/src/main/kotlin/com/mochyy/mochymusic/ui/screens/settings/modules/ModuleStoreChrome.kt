@@ -8,7 +8,6 @@ import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -38,7 +37,6 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -52,9 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.browser.FeedPerson
-import com.mochyy.mochymusic.ui.component.BlurDirection
+import com.mochyy.mochymusic.ui.component.BarGlass
 import com.mochyy.mochymusic.ui.component.GlassState
-import com.mochyy.mochymusic.ui.component.ProgressiveGlassBackground
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -197,20 +195,18 @@ internal fun StoreSearchField(query: String, onQuery: (String) -> Unit, modifier
 // the blur and dark fade behind the bar and the stuck chips, there once the list moves; the list is only captured while it shows
 @Composable
 private fun StoreBlur(glass: GlassState, veil: State<Float>, height: Dp) {
-    Box(Modifier.fillMaxWidth().height(height).graphicsLayer { alpha = veil.value }) {
-        ProgressiveGlassBackground(
+    Box(Modifier.fillMaxWidth().height(height)) {
+        BarGlass(
             state = glass,
-            maxBlurRadius = { 40f * veil.value },
-            foundationColor = Color.Black.copy(alpha = 0.55f),
-            direction = BlurDirection.BottomToTop,
-            steps = 3,
+            progress = { veil.value },
+            maxBlurRadius = 40f,
             modifier = Modifier.fillMaxSize(),
         )
         // the top darkens so the status bar and buttons stay readable over a bright banner
         Box(
             Modifier.fillMaxSize().drawWithCache {
                 val scrim = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.85f), 0.45f to Color.Black.copy(alpha = 0.35f), 1f to Color.Transparent)
-                onDrawBehind { drawRect(scrim) }
+                onDrawBehind { drawRect(scrim, alpha = veil.value.coerceIn(0f, 1f)) }
             },
         )
     }

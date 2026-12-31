@@ -5,8 +5,6 @@ package com.mochyy.mochymusic.ui.player
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -69,6 +67,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import com.mochyy.mochymusic.constants.ShowFormatBadgeKey
 import com.mochyy.mochymusic.constants.ShowFormatSampleRateKey
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 
@@ -224,7 +224,7 @@ fun SongInfoRow(
                     PressScaleActionButton(
                         icon = if (trackInfo.liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
                         tint = if (trackInfo.liked) Color.White else Color.White.copy(alpha = 0.85f),
-                        containerColor = if (trackInfo.liked) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
+                        containerColor = if (trackInfo.liked) ButtonLit else ButtonFill,
                         onClick = onLike,
                         onLongClick = onHold,
                         hasShadow = false,
@@ -235,7 +235,7 @@ fun SongInfoRow(
                 PressScaleActionButton(
                     icon = sideAction.icon,
                     tint = if (sideActive) Color.White else Color.White.copy(alpha = 0.85f),
-                    containerColor = if (sideActive) Color.White.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.15f),
+                    containerColor = if (sideActive) ButtonLit else ButtonFill,
                     onClick = { onSideAction(sideAction) },
                     hasShadow = false,
                     modifier = sidePlaced,
@@ -291,14 +291,14 @@ internal fun SongInfoStill(
             PressScaleActionButton(
                 icon = R.drawable.ic_untitled_heart_unfill,
                 tint = Color.White.copy(alpha = 0.85f),
-                containerColor = Color.White.copy(alpha = 0.15f),
+                containerColor = ButtonFill,
                 onClick = {},
             )
             Box(contentAlignment = Alignment.Center) {
                 PressScaleActionButton(
                     icon = R.drawable.expand_less,
                     tint = Color.White.copy(alpha = 0.90f),
-                    containerColor = Color.White.copy(alpha = 0.15f),
+                    containerColor = ButtonFill,
                     onClick = { onChevronClick?.invoke() },
                     modifier = Modifier
                         .onGloballyPositioned { onChevronPlaced?.invoke(it) }
@@ -325,7 +325,7 @@ private fun RowChevron(open: () -> Boolean, hidden: () -> Boolean, onClick: () -
         animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f)
     )
     val chevronBgColor by animateColorAsState(
-        targetValue = if (isOpen) Color.White.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.15f),
+        targetValue = if (isOpen) ButtonLit else ButtonFill,
         label = "chevronBgColor",
         animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing)
     )
@@ -433,7 +433,7 @@ private fun SongLines(
                     .fillMaxWidth()
                     .graphicsLayer { alpha = infoAlpha() }
                     .trailingFade()
-                    .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp)
+                    .basicMarquee(iterations = scrollsWhileOpen(1), initialDelayMillis = 3000, velocity = 30.dp)
             )
         }
     }
@@ -478,9 +478,13 @@ internal fun FadingOverflowText(
         onTextLayout = { fullWidth = it.size.width },
         modifier = modifier
             .trailingFade { shown -> fullWidth > shown + 0.5f }
-            .basicMarquee(iterations = 1, initialDelayMillis = 3000, velocity = 30.dp),
+            .basicMarquee(iterations = scrollsWhileOpen(1), initialDelayMillis = 3000, velocity = 30.dp),
     )
 }
+
+// the player's round buttons, solid enough to stand out on any cover, and brighter while what they do is on
+internal val ButtonFill = Color.White.copy(alpha = 0.22f)
+internal val ButtonLit = Color.White.copy(alpha = 0.38f)
 
 /** Shared with the lyrics page, so its repeat/like pair matches the player's exactly. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -534,8 +538,7 @@ fun PressScaleActionButton(
                         if (hasShadow) Modifier.shadow(elevation = 6.dp, shape = CircleShape, clip = false)
                         else Modifier
                     )
-                    .clip(CircleShape)
-                    .background(containerColor)
+                    .background(containerColor, CircleShape)
             ) {
 
                 if (boldIcon) {

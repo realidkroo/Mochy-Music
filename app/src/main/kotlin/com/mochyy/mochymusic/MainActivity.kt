@@ -20,11 +20,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import com.mochyy.mochymusic.ui.component.LocalSharedTransitionScope
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -51,8 +48,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -72,10 +67,13 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import com.mochyy.mochymusic.ui.component.lookScreen
 import com.mochyy.mochymusic.ui.component.lookTransitionGlitch
 import androidx.compose.ui.draw.drawWithCache
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.theme.CircleShape
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
 import com.mochyy.mochymusic.ui.utils.isWideLayout
 import com.mochyy.mochymusic.link.isTelevision
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
@@ -91,6 +89,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -190,6 +189,7 @@ import com.mochyy.mochymusic.playback.PlayerConnection
 import com.mochyy.mochymusic.playback.queues.YouTubeQueue
 import com.mochyy.mochymusic.ui.component.AppNavigationBar
 import com.mochyy.mochymusic.ui.component.navigateToTab
+import com.mochyy.mochymusic.ui.component.LookTopBar
 import com.mochyy.mochymusic.ui.component.onTabTapped
 import com.mochyy.mochymusic.ui.component.LocalBottomSheetPageState
 import com.mochyy.mochymusic.ui.component.LocalMenuState
@@ -237,6 +237,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
+import com.mochyy.mochymusic.ui.component.listensForBar
 
 private const val BackgroundZoomOnExpand = true
 
@@ -292,6 +293,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var essentialPacks: dagger.Lazy<com.mochyy.mochymusic.modules.EssentialPacks>
+
+    @Inject
+    lateinit var specialPacks: dagger.Lazy<com.mochyy.mochymusic.modules.special.SpecialPacks>
 
     // made only when first used, so a phone with nothing paired never builds it on the way in
     @Inject
@@ -464,7 +468,10 @@ class MainActivity : ComponentActivity() {
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             com.mochyy.mochymusic.ui.component.claimContainerTransformAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
+            com.mochyy.mochymusic.ui.component.OpenSwipeRow.touchedAt(androidx.compose.ui.geometry.Offset(ev.x, ev.y))
         }
+        // a hold on a pile or a drag on one of its balls is the overlay's, everything else goes on as always
+        if (com.mochyy.mochymusic.ui.overlay.StackHands.dispatch(ev, selection::dispatch)) return true
         return selection.dispatch(ev)
     }
 
@@ -678,11 +685,14 @@ class MainActivity : ComponentActivity() {
             val config = LocalConfiguration.current
             val rootMaxWidth = if (windowSize.width > 0) with(density) { windowSize.width.toDp() } else config.screenWidthDp.dp
             val rootMaxHeight = if (windowSize.height > 0) with(density) { windowSize.height.toDp() } else config.screenHeightDp.dp
+            val paper = lookPaper ?: if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+            // the window is already painted in this colour, a second full screen of it on every frame is work the gpu could spend on the page
+            val windowIsPaper = lookPaper == null && paper == androidx.compose.ui.res.colorResource(R.color.window_background)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .lookScreen()
-                    .background(lookPaper ?: if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
+                    .then(if (windowIsPaper) Modifier else Modifier.background(paper))
             ) {
                 val glassState = remember { GlassState().also { rootGlassState = it } }
                 val hideAppChrome = remember { mutableStateOf(false) }
@@ -764,13 +774,34 @@ class MainActivity : ComponentActivity() {
                     com.mochyy.mochymusic.ui.component.TabOwnership(navigationItems)
                 }
                 // a phone on its side or a tablet: the mini player and the tabs share one pill along the bottom; check actual maxWidth too so a mid-rotation frame never feeds portrait width into the wide bar
-                val wideBar = if (isWideLayout() && rootMaxWidth >= 600.dp) {
+                val wideWindow = isWideLayout() && rootMaxWidth >= 600.dp
+                // a look can keep its own bar on a wide window, or swap it for a column of places where there's room for one
+                val lookWideBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.wideBar?.takeIf { wideWindow && !com.mochyy.mochymusic.ui.utils.isTvLayout() }
+                // too narrow to give the column room of its own, a look with a bar at the top still has it come out over the page
+                val sidebar = lookWideBar?.bar?.sidebar?.takeIf { rootMaxHeight >= 600.dp && (rootMaxWidth >= it.from || it.folded != null) }
+                val sidebarFold = com.mochyy.mochymusic.ui.component.rememberSidebarFold(sidebar, over = sidebar != null && rootMaxWidth < sidebar.from)
+                val besideWidth = sidebar?.width ?: 0.dp
+                val lookPlace = when {
+                    lookWideBar == null -> com.mochyy.mochymusic.modules.skin.LookPlace.Phone
+                    sidebar == null -> com.mochyy.mochymusic.modules.skin.LookPlace.Wide
+                    else -> com.mochyy.mochymusic.modules.skin.LookPlace.Beside
+                }
+                val wideBar = if (wideWindow && lookWideBar == null) {
                     com.mochyy.mochymusic.ui.component.rememberWideBar(rootMaxWidth, rootMaxHeight, navigationItems.size)
                 } else null
                 // a look can bring its own pill, slimmer or wider than mochy's, and everything that leaves room for the mini player follows it
-                val moduleMiniPill = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini?.skin?.miniPill
-                val phoneMiniPill = remember(moduleMiniPill) {
+                val lookMini = com.mochyy.mochymusic.modules.skin.ActiveSkin.mini
+                val moduleMiniPill = remember(lookMini, lookPlace, lookWideBar) {
+                    // on a wide window it's as wide as the bar unless it says otherwise, never the whole screen
+                    lookMini?.pill(lookPlace) ?: lookWideBar?.bar?.let { com.mochyy.mochymusic.modules.skin.SkinMiniPill(MiniPlayerHeight, it.side, it.widest) }
+                }
+                val chromeRoom = com.mochyy.mochymusic.ui.component.rememberChromeRoom()
+                val besideNow = sidebarFold?.beside ?: 0.dp
+                val phoneMiniPill = remember(moduleMiniPill, lookPlace, chromeRoom, besideNow, sidebarFold) {
                     moduleMiniPill?.let {
+                        if (lookPlace != com.mochyy.mochymusic.modules.skin.LookPlace.Phone) {
+                            return@let com.mochyy.mochymusic.ui.component.lookMiniFrame(it, lookPlace, chromeRoom, besideNow, if (sidebarFold?.over == false) besideWidth else besideNow)
+                        }
                         com.mochyy.mochymusic.ui.component.MiniPillFrame(start = it.side, end = it.side, merged = false, withPrevious = false, height = it.height)
                     } ?: com.mochyy.mochymusic.ui.component.PhoneMiniPill
                 }
@@ -778,8 +809,14 @@ class MainActivity : ComponentActivity() {
                 val phoneMiniHeight = moduleMiniPill?.height ?: MiniPlayerHeight
 
                 // the row the tabs take along the bottom: the wide bar's shrinks with a short screen
-                val navRowHeight = wideBar?.rowHeight ?: NavigationBarHeight
-                val navPadding = if (slimNav && wideBar == null) SlimNavBarHeight else navRowHeight
+                val moduleBar = when {
+                    wideBar != null || sidebar != null -> null
+                    else -> lookWideBar ?: com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
+                }
+                // a look's bar can ask for more room than mochy's own, or next to none once it's gone; beside a column of places the mini player has the foot of the screen to itself
+                val moduleRoom = if (sidebar != null) 10.dp else moduleBar?.bar?.room
+                val navRowHeight = wideBar?.rowHeight ?: moduleRoom ?: NavigationBarHeight
+                val navPadding = if (slimNav && wideBar == null && moduleRoom == null) SlimNavBarHeight else navRowHeight
 
                 val playerBottomSheetState = rememberBottomSheetState(
                     dismissedBound = 0.dp,
@@ -898,6 +935,15 @@ class MainActivity : ComponentActivity() {
                 // a restore from setup restarts mochy with setup already marked done, so setup comes back once for the tutorial and the card
                 var finishingSetup by remember { mutableStateOf(com.mochyy.mochymusic.viewmodels.OnboardingViewModel.isResumingAfterRestore(context)) }
                 var showModulePackPrompt by remember { mutableStateOf(false) }
+                // a pack offered for a few days is asked about before the app shows, but never on top of setup
+                val specialOffer = remember { com.mochyy.mochymusic.ui.launch.SpecialOfferState(asks = introRequested) }
+                val packOpening = remember { com.mochyy.mochymusic.ui.launch.PackOpeningState() }
+                LaunchedEffect(Unit) {
+                    if (introRequested) specialOffer.decide(if (setupCompleted && onboardedHere && !finishingSetup) specialPacks.get().due() else null)
+                    com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
+                    delay(6_000L)
+                    specialPacks.get().refresh()
+                }
 
                 // Existing users updating to BYOS without any modulepack installed are sent once to the modulepack picker
                 LaunchedEffect(setupCompleted, onboardedHere, modulePackPrompted) {
@@ -921,10 +967,12 @@ class MainActivity : ComponentActivity() {
 
 
                 val chromeScrollCollapse = remember { com.mochyy.mochymusic.ui.component.ChromeScrollCollapseState() }
-                val activeModuleBar = com.mochyy.mochymusic.modules.skin.ActiveSkin.bar
+                val barStripPx by rememberUpdatedState(with(density) { (bottomInset + navPadding).toPx() })
+                val barStrip = remember { { barStripPx } }
+                val activeModuleBar = moduleBar
                 val collapseDensity = LocalDensity.current
                 LaunchedEffect(activeModuleBar, collapseDensity) {
-                    val cfg = activeModuleBar?.bar?.collapse?.takeIf { it.onScroll && it.condition?.holdsFor(activeModuleBar.values) != false }
+                    val cfg = activeModuleBar?.bar?.takeIf { it.folds }?.collapse?.takeIf { it.onScroll && it.condition?.holdsFor(activeModuleBar.values) != false }
                     chromeScrollCollapse.enabled = cfg != null
                     chromeScrollCollapse.mergesMini = cfg?.mergeMini == true
                     chromeScrollCollapse.thresholdPx = with(collapseDensity) { (cfg?.thresholdDp ?: 50.dp).toPx() }
@@ -943,10 +991,14 @@ class MainActivity : ComponentActivity() {
                         }
                         topAppBarScrollBehavior.state.resetHeightOffset()
                         chromeScrollCollapse.expand()
+                        chromeScrollCollapse.page.reset()
                     }
                 }
 
+                val stretch = androidx.compose.foundation.LocalOverscrollFactory.current
                 CompositionLocalProvider(
+                    androidx.compose.foundation.LocalOverscrollFactory provides
+                        if (com.mochyy.mochymusic.ui.utils.AppMotion.edgeBounce) com.mochyy.mochymusic.ui.utils.EdgeBounceFactory else stretch,
                     androidx.compose.ui.platform.LocalHapticFeedback provides mochyHaptics,
                     com.mochyy.mochymusic.ui.component.LocalMochyHaptics provides mochyHaptics,
                     com.mochyy.mochymusic.ui.component.LocalSongSelection provides selection,
@@ -1034,7 +1086,11 @@ class MainActivity : ComponentActivity() {
                                 forceShowSetup = false
                             }
                         ) {
+                            val page = MaterialTheme.colorScheme.background
                             Scaffold(
+                            // the paper under it is usually the same colour, so it isn't painted over with itself
+                            containerColor = if (page == paper) Color.Transparent else page,
+                            contentColor = androidx.compose.material3.contentColorFor(page),
                             snackbarHost = { SnackbarHost(snackbarHostState) },
                             topBar = {
                                 // read the current route only inside the top bar so route changes skip the root scaffold
@@ -1146,6 +1202,11 @@ class MainActivity : ComponentActivity() {
                                         // keep the detail-accent colour fade in its own scope and read it at draw time so transitions never recompose BottomSheetPlayer or the nav bar
                                         com.mochyy.mochymusic.ui.utils.OwnScope {
                                             val detailAccent = com.mochyy.mochymusic.ui.theme.LocalDetailAccentState.current
+                                            // a look whose glass bar floats over the bare page asks for no shade behind it
+                                            if (com.mochyy.mochymusic.modules.skin.ActiveSkin.bar?.bar?.shade == false) {
+                                                androidx.compose.runtime.SideEffect { detailAccent.scrimHeightPx = 0f }
+                                                return@OwnScope
+                                            }
                                             Box(
                                                 modifier = Modifier
                                                     .align(Alignment.BottomCenter)
@@ -1164,8 +1225,12 @@ class MainActivity : ComponentActivity() {
                                                         )
                                                         onDrawBehind {
                                                             val baseTint = com.mochyy.mochymusic.ui.theme.LookTheme.background ?: Color.Black
+                                                            // the column beside the page is its own ground all the way down
+                                                            val from = if (sidebarFold != null && !sidebarFold.over) (chromeRoom.start + besideWidth).toPx() * sidebarFold.out.value else 0f
                                                             drawRect(
                                                                 brush = mask,
+                                                                topLeft = androidx.compose.ui.geometry.Offset(from, 0f),
+                                                                size = androidx.compose.ui.geometry.Size((size.width - from).coerceAtLeast(0f), size.height),
                                                                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(
                                                                     detailAccent.scrimColor(baseTint),
                                                                     androidx.compose.ui.graphics.BlendMode.Modulate,
@@ -1232,6 +1297,7 @@ class MainActivity : ComponentActivity() {
 
                                         // folding into a module bar, the bar's capsule takes this pill's exact place on the fold's first frame and reshapes from there, so this one steps aside instead of fading
                                         val foldsMini = wideBar == null && chromeScrollCollapse.mergesMini
+                                        val capsuleShift = remember { com.mochyy.mochymusic.ui.component.CapsuleShift() }
                                         CompositionLocalProvider(com.mochyy.mochymusic.ui.component.LocalMiniPillFrame provides miniPill) {
                                         // the whole player comes in front, its chevron menu and sheets with it; on the sheet alone it covered them and the chevron's menu opened unseen behind it
                                         Box(
@@ -1251,11 +1317,37 @@ class MainActivity : ComponentActivity() {
                                                 modifier = Modifier
                                                     .launchRise(order = 3)
                                                     .then(
+                                                        if (sidebarFold != null) Modifier.graphicsLayer { with(sidebarFold) { slideMini(playerBottomSheetState.progress.coerceIn(0f, 1f)) } } else Modifier
+                                                    )
+                                                    // a look's bar that slides away can take the mini player along, back in its place as the player opens
+                                                    .then(
+                                                        if (wideBar == null && chromeScrollCollapse.carryMini != null) {
+                                                            Modifier.graphicsLayer {
+                                                                translationY = (chromeScrollCollapse.carryMini?.invoke() ?: 0f) * (1f - (playerBottomSheetState.progress / 0.2f).coerceIn(0f, 1f))
+                                                            }
+                                                        } else Modifier
+                                                    )
+                                                    .then(
                                                         if (foldsMini) {
                                                             Modifier.graphicsLayer {
-                                                                val folded = if (chromeScrollCollapse.fold.value > 0.001f) 1f else 0f
-                                                                val opening = (playerBottomSheetState.progress / 0.04f).coerceIn(0f, 1f)
-                                                                alpha = 1f - folded * (1f - opening)
+                                                                val fold = chromeScrollCollapse.miniFold.value
+                                                                if (fold <= 0.001f) return@graphicsLayer
+                                                                // pressed into the capsule's shape and carried along with it, so the two are one thing while they swap, and back in its own shape as the player opens
+                                                                val opening = playerBottomSheetState.progress.coerceIn(0f, 1f)
+                                                                val hold = (1f - opening / 0.22f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+                                                                chromeScrollCollapse.capsule?.invoke(capsuleShift)
+                                                                translationX = capsuleShift.x * hold
+                                                                translationY = capsuleShift.y * hold
+                                                                scaleX = 1f + (capsuleShift.scaleX - 1f) * hold
+                                                                scaleY = 1f + (capsuleShift.scaleY - 1f) * hold
+                                                                if (size.width > 0f && size.height > 0f) {
+                                                                    val middle = size.width / 2f + (miniPill.start - miniPill.end).toPx() / 2f
+                                                                    val pillMiddle = size.height - (playerBottomSheetState.collapsedBound - miniPill.height / 2).toPx()
+                                                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(middle / size.width, pillMiddle / size.height)
+                                                                }
+                                                                // hidden only once the capsule covers all of it
+                                                                val covered = if (com.mochyy.mochymusic.ui.component.capsuleShown(fold) >= 1f) 1f else 0f
+                                                                alpha = 1f - covered * (1f - com.mochyy.mochymusic.ui.component.sheetTakesOver(opening))
                                                             }
                                                         } else Modifier
                                                     ),
@@ -1287,7 +1379,7 @@ class MainActivity : ComponentActivity() {
                                                 modifier = barVisual.fillMaxWidth(),
                                                 rowModifier = barTapGuard,
                                             )
-                                        } else {
+                                        } else if (sidebar == null) {
                                             // isolate nav route reads here so switching tabs only recomposes the bar, never the player sheet
                                             com.mochyy.mochymusic.ui.utils.OwnScope {
                                                 val navEntry by navController.currentBackStackEntryAsState()
@@ -1308,10 +1400,26 @@ class MainActivity : ComponentActivity() {
                                                     onSearchDoubleTap = onSearchDoubleTap,
                                                     currentPage = currentModulePage,
                                                     onOpenRoute = onOpenRoute,
+                                                    onBack = { navController.navigateUp() },
                                                     obscured = chromeObscured,
+                                                    moduleBar = moduleBar,
                                                     modifier = barMotion,
                                                 )
                                             }
+                                        } else if (sidebarFold != null && lookWideBar != null) {
+                                            LookTopBar(
+                                                active = lookWideBar,
+                                                fold = sidebarFold,
+                                                navController = navController,
+                                                navigationItems = navigationItems,
+                                                onItemClick = onNavItemClick,
+                                                onOpenRoute = onOpenRoute,
+                                                onSearchDoubleTap = onSearchDoubleTap,
+                                                pureBlack = pureBlack,
+                                                obscured = chromeObscured,
+                                                playerOpen = { playerBottomSheetState.progress.coerceIn(0f, 1f) },
+                                                modifier = Modifier.align(Alignment.TopCenter).then(barTapGuard),
+                                            )
                                         }
                                         }
                                     }
@@ -1319,6 +1427,7 @@ class MainActivity : ComponentActivity() {
                             },
                             modifier = Modifier
                                 .fillMaxSize()
+                                .listensForBar(chromeScrollCollapse.page, barStrip)
                                 .nestedScroll(chromeScrollCollapse.nestedScrollConnection)
                                 .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
                         ) {
@@ -1336,7 +1445,8 @@ class MainActivity : ComponentActivity() {
                                                 scaleX = scale
                                                 scaleY = scale
 
-                                                alpha = ((1f - p) / 0.25f).coerceIn(0f, 1f)
+                                                // gone a touch before the player lands: by then only a sliver round it could show, and the gpu still blended the whole screen for it
+                                                alpha = ((0.97f - p) / 0.22f).coerceIn(0f, 1f)
                                                 // while the player slides over it the app behind doesn't change but the zoom redrew it in full every frame, kept in a layer it's drawn once and the zoom and fade move that, and at alpha 0 it isn't drawn at all
                                                 if (p < 0.999f) {
                                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
@@ -1354,6 +1464,8 @@ class MainActivity : ComponentActivity() {
                                     CompositionLocalProvider(
                                         LocalSharedTransitionScope provides this,
                                         LocalAppContentObscured provides appContentObscured,
+                                        // beside a column of places the pages lay themselves out for the room they really have
+                                        LocalConfiguration provides com.mochyy.mochymusic.ui.utils.rememberNarrowed(if (sidebarFold?.makesRoom == true && !hideAppChrome.value) besideWidth else 0.dp),
                                         // a module page standing in for one of mochy's opens things the way the page it replaces would
                                         com.mochyy.mochymusic.ui.screens.settings.modules.LocalModuleNavController provides navController,
                                     ) {
@@ -1387,6 +1499,8 @@ class MainActivity : ComponentActivity() {
                                                             (!chromeCapturePaused.value && !this@SharedTransitionLayout.isTransitionActive))
                                                 },
                                             )
+                                            // pages slide while a column of places folds, and the glass over the strip they leave would have nothing to show
+                                            .then(if (sidebarFold != null) Modifier.background(com.mochyy.mochymusic.ui.theme.LookTheme.background ?: Color.Black) else Modifier)
                                     ) {
                                     // skip route observation unless a look module actually supplied an app background
                                     if (com.mochyy.mochymusic.modules.skin.ActiveSkin.appBackground != null) {
@@ -1398,7 +1512,19 @@ class MainActivity : ComponentActivity() {
                                             )
                                         }
                                     }
-                                    Row(Modifier.fillMaxSize()) {
+                                    val showsSidebar = sidebarFold != null && !hideAppChrome.value
+                                    val topBarRoom = if (showsSidebar) sidebarFold?.topRoom ?: 0.dp else 0.dp
+                                    CompositionLocalProvider(
+                                        // under a bar along the top the pages start a little lower, their own headers with them
+                                        com.mochyy.mochymusic.ui.utils.LocalTopBarRoom provides topBarRoom,
+                                        LocalPlayerAwareWindowInsets provides (if (topBarRoom > 0.dp) playerAwareWindowInsets.add(WindowInsets(top = topBarRoom)) else playerAwareWindowInsets),
+                                    ) {
+                                    Row(
+                                        Modifier
+                                            .fillMaxSize()
+                                            .padding(start = if (showsSidebar && sidebarFold?.makesRoom == true) besideWidth else 0.dp)
+                                            .then(if (showsSidebar && sidebarFold != null) Modifier.graphicsLayer { with(sidebarFold) { slidePage() } } else Modifier),
+                                    ) {
                                     if (isWideLayout() && rootMaxWidth >= 600.dp) {
                                         com.mochyy.mochymusic.ui.utils.OwnScope {
                                             val backStack by navController.currentBackStack.collectAsState()
@@ -1432,6 +1558,9 @@ class MainActivity : ComponentActivity() {
                                     } else {
                                         Modifier.weight(1f)
                                     }
+                                    com.mochyy.mochymusic.ui.component.BridgedBack {
+                                    val backBridge = com.mochyy.mochymusic.ui.component.LocalNavBackBridge.current
+                                    val swipedBack = { backBridge?.swiping == true }
                                     NavHost(
                                         navController = navController,
                                         startDestination = when (tabOpenedFromShortcut ?: defaultOpenTab) {
@@ -1447,10 +1576,7 @@ class MainActivity : ComponentActivity() {
                                                 val currentRouteIndex = tabOwnership.indexOf(targetState, stack)
                                                 val previousRouteIndex = tabOwnership.indexOf(initialState, stack)
 
-                                                if (currentRouteIndex == -1 || currentRouteIndex >= previousRouteIndex)
-                                                    slideInHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
-                                                else
-                                                    slideInHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
+                                                com.mochyy.mochymusic.ui.utils.pageEnter(forward = currentRouteIndex == -1 || currentRouteIndex >= previousRouteIndex)
                                             }
                                         },
 
@@ -1460,10 +1586,7 @@ class MainActivity : ComponentActivity() {
                                                 val currentRouteIndex = tabOwnership.indexOf(initialState, stack)
                                                 val targetRouteIndex = tabOwnership.indexOf(targetState, stack)
 
-                                                if (targetRouteIndex == -1 || targetRouteIndex >= currentRouteIndex)
-                                                    slideOutHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
-                                                else
-                                                    slideOutHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
+                                                com.mochyy.mochymusic.ui.utils.pageExit(forward = targetRouteIndex == -1 || targetRouteIndex >= currentRouteIndex)
                                             }
                                         },
 
@@ -1473,10 +1596,7 @@ class MainActivity : ComponentActivity() {
                                                 val currentRouteIndex = tabOwnership.indexOf(targetState, stack)
                                                 val previousRouteIndex = tabOwnership.indexOf(initialState, stack)
 
-                                                if (previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex)
-                                                    slideInHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
-                                                else
-                                                    slideInHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeIn(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
+                                                com.mochyy.mochymusic.ui.utils.pageEnter(forward = previousRouteIndex != -1 && previousRouteIndex < currentRouteIndex, swiped = swipedBack())
                                             }
                                         },
 
@@ -1486,10 +1606,7 @@ class MainActivity : ComponentActivity() {
                                                 val currentRouteIndex = tabOwnership.indexOf(initialState, stack)
                                                 val targetRouteIndex = tabOwnership.indexOf(targetState, stack)
 
-                                                if (currentRouteIndex != -1 && currentRouteIndex < targetRouteIndex)
-                                                    slideOutHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { -it / 8 } + fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
-                                                else
-                                                    slideOutHorizontally(com.mochyy.mochymusic.ui.utils.MochyMotion.NavSlide) { it / 8 } + fadeOut(com.mochyy.mochymusic.ui.utils.MochyMotion.NavFade)
+                                                com.mochyy.mochymusic.ui.utils.pageExit(forward = currentRouteIndex != -1 && currentRouteIndex < targetRouteIndex, swiped = swipedBack())
                                             }
                                         },
                                         modifier = navModifier
@@ -1501,6 +1618,19 @@ class MainActivity : ComponentActivity() {
                                             snackbarHostState = snackbarHostState
                                         )
                                     }
+                                    }
+                                    }
+                                    }
+                                    // drawn over the pages, which slide out from under its edge as it folds
+                                    if (sidebarFold != null && showsSidebar && !sidebarFold.over && lookWideBar != null) {
+                                        com.mochyy.mochymusic.ui.component.LookSidebar(
+                                            active = lookWideBar,
+                                            fold = sidebarFold,
+                                            navController = navController,
+                                            navigationItems = navigationItems,
+                                            onItemClick = { screen, again -> navController.onTabTapped(screen, again) { coroutineScope.launch { topAppBarScrollBehavior.state.resetHeightOffset() } } },
+                                            onOpenRoute = navController::navigateToTab,
+                                        )
                                     }
                                     }
                                     }
@@ -1533,6 +1663,24 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         }
+                    }
+
+                    // rain, snow and the like, in front of the app and out of the way of anything that opens
+                    com.mochyy.mochymusic.ui.utils.OwnScope {
+                        val inSetup = !setupCompleted || !onboardedHere || forceShowSetup || finishingSetup || showModulePackPrompt
+                        com.mochyy.mochymusic.ui.overlay.OverlayHost(
+                            sheet = playerBottomSheetState,
+                            miniPill = miniPill,
+                            width = rootMaxWidth,
+                            height = rootMaxHeight,
+                            chrome = chromeScrollCollapse.takeIf { wideBar == null },
+                            topBarBottom = AppBarHeight + with(density) { windowsInsets.getTop(density).toDp() },
+                            quiet = {
+                                inSetup || choosingProfile || specialOffer.holds || popupStates.any { it.isVisible } ||
+                                    (!launchIntro.done && !packOpening.showing)
+                            },
+                            launching = { !launchIntro.done },
+                        )
                     }
 
                     // action feedback ("Added to Queue", "Undo"...) drops in over the sheets too
@@ -1587,13 +1735,19 @@ class MainActivity : ComponentActivity() {
                         LaunchIntroOverlay(
                             state = launchIntro,
                             animationPreload = animationPreload,
-                            essentialsReady = playerConnection != null && themeSettled && !choosingProfile,
-                            hold = choosingProfile,
+                            essentialsReady = playerConnection != null && themeSettled && !choosingProfile && !specialOffer.holds,
+                            hold = choosingProfile || specialOffer.holds,
+                            scene = packOpening,
+                            sceneDue = { specialOffer.fresh || com.mochyy.mochymusic.ui.launch.PackOpening.due(context) },
                         )
                     }
 
                     com.mochyy.mochymusic.ui.launch.KeepLookStartupArmed()
-                    com.mochyy.mochymusic.ui.launch.LookStartupOverlay(plays = lookStartup, hold = choosingProfile)
+                    com.mochyy.mochymusic.ui.launch.LookStartupOverlay(plays = lookStartup, hold = choosingProfile || specialOffer.holds)
+                    com.mochyy.mochymusic.ui.launch.KeepPackOpening()
+
+                    // whoever is listening is picked first, then the offer comes up over the mark and it flies once it's answered
+                    if (!choosingProfile) com.mochyy.mochymusic.ui.launch.SpecialOffer(specialOffer) { specialPacks.get() }
 
                     // over the intro's mark, which holds still until someone's picked and then flies as usual
                     if (choosingProfile) {
@@ -1707,7 +1861,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // copies the animation, element blur and cover rounding settings where draw code and the animation scale read them, the moment they're saved
+    // copies the animation, element blur and rounding settings where draw code and the animation scale read them, the moment they're saved
     private fun followLookSettings() {
         lifecycleScope.launch {
             dataStore.data
@@ -1717,6 +1871,11 @@ class MainActivity : ComponentActivity() {
                         speed = prefs[com.mochyy.mochymusic.constants.AnimationSpeedKey] ?: 1f,
                         elementBlur = prefs[com.mochyy.mochymusic.constants.ElementBlurKey] ?: true,
                         coverRadius = prefs[com.mochyy.mochymusic.constants.ThumbnailCornerRadiusKey] ?: 25f,
+                        rounding = prefs[com.mochyy.mochymusic.constants.AppRoundingKey]
+                            ?: prefs[com.mochyy.mochymusic.constants.ThumbnailCornerRadiusKey] ?: 25f,
+                        curves = prefs[com.mochyy.mochymusic.constants.MotionCurvesKey],
+                        pageFollows = prefs[com.mochyy.mochymusic.constants.PageFollowsFingerKey] ?: true,
+                        edgeBounce = prefs[com.mochyy.mochymusic.constants.EdgeBounceKey] ?: true,
                     )
                 }
                 .distinctUntilChanged()
@@ -1724,15 +1883,28 @@ class MainActivity : ComponentActivity() {
                     com.mochyy.mochymusic.ui.utils.AppMotion.enabled = look.animations
                     com.mochyy.mochymusic.ui.utils.AppMotion.speed = look.speed
                     com.mochyy.mochymusic.ui.utils.AppMotion.elementBlur = look.elementBlur
+                    com.mochyy.mochymusic.ui.utils.AppMotion.pageFollows = look.pageFollows
+                    com.mochyy.mochymusic.ui.utils.AppMotion.edgeBounce = look.edgeBounce
                     val r = look.coverRadius.coerceIn(0f, 45f)
                     com.mochyy.mochymusic.ui.component.HomeCardCornerRadius = r.dp
                     com.mochyy.mochymusic.constants.GridThumbnailCornerRadius = (r * 0.6f).coerceIn(0f, 28f).dp
                     com.mochyy.mochymusic.constants.ThumbnailCornerRadius = (r * 0.35f).coerceIn(0f, 16f).dp
+                    com.mochyy.mochymusic.ui.theme.LookShapes.setRounding(look.rounding)
+                    com.mochyy.mochymusic.ui.motion.MotionCurves.load(look.curves)
                 }
         }
     }
 
-    private data class LookSettings(val animations: Boolean, val speed: Float, val elementBlur: Boolean, val coverRadius: Float)
+    private data class LookSettings(
+        val animations: Boolean,
+        val speed: Float,
+        val elementBlur: Boolean,
+        val coverRadius: Float,
+        val rounding: Float,
+        val curves: String?,
+        val pageFollows: Boolean,
+        val edgeBounce: Boolean,
+    )
 
     // people who had the old lyrics shader switch off land on the matching shaderless lyric style, once
     private fun moveOffOldLyricsShaderSwitch() {

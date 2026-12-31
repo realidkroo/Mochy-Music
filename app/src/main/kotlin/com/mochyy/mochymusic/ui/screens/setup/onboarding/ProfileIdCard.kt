@@ -3,10 +3,11 @@
 package com.mochyy.mochymusic.ui.screens.setup.onboarding
 
 import androidx.compose.ui.res.stringResource
+import com.mochyy.mochymusic.ui.component.LoopPaintScope
+import com.mochyy.mochymusic.ui.component.loopPaint
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -315,33 +317,39 @@ internal fun MarqueeStrip(
     } else {
         modifier
     }
-    Canvas(modifier = stripModifier) {
-        val step = layout.size.width.toFloat().coerceAtLeast(1f)
-        val waveInset = if (scalloped) size.width * 0.14f else 0f
-        val bandCenterX = waveInset + (size.width - waveInset) / 2f
-        if (upright) {
-            // rotated -90 degrees so the text reads bottom-to-top and glides smoothly upward
-            rotate(-90f, pivot = Offset.Zero) {
-                val textTop = bandCenterX - layout.size.height / 2f
-                var x = -size.height - step + progress * step
-                while (x < step) {
-                    drawText(layout, topLeft = Offset(x, textTop))
-                    x += step
-                }
-            }
-        } else {
-            // rotated 90 degrees so the text's x-axis runs down the strip, moving it +x scrolls it downward
-            rotate(90f, pivot = Offset.Zero) {
-                translate(left = 0f, top = -bandCenterX - layout.size.height / 2f) {
-                    var x = -step + progress * step
-                    while (x < size.height) {
-                        drawText(layout, topLeft = Offset(x, 0f))
-                        x += step
+    val paintText: LoopPaintScope.() -> (DrawScope.() -> Unit) = remember(layout, scalloped, upright) {
+        {
+            val step = layout.size.width.toFloat().coerceAtLeast(1f)
+            val waveInset = if (scalloped) size.width * 0.14f else 0f
+            val bandCenterX = waveInset + (size.width - waveInset) / 2f
+            val paint: DrawScope.() -> Unit = {
+                if (upright) {
+                    // rotated -90 degrees so the text reads bottom-to-top and glides smoothly upward
+                    rotate(-90f, pivot = Offset.Zero) {
+                        val textTop = bandCenterX - layout.size.height / 2f
+                        var x = -size.height - step + progress * step
+                        while (x < step) {
+                            drawText(layout, topLeft = Offset(x, textTop))
+                            x += step
+                        }
+                    }
+                } else {
+                    // rotated 90 degrees so the text's x-axis runs down the strip, moving it +x scrolls it downward
+                    rotate(90f, pivot = Offset.Zero) {
+                        translate(left = 0f, top = -bandCenterX - layout.size.height / 2f) {
+                            var x = -step + progress * step
+                            while (x < size.height) {
+                                drawText(layout, topLeft = Offset(x, 0f))
+                                x += step
+                            }
+                        }
                     }
                 }
             }
+            paint
         }
     }
+    Spacer(modifier = stripModifier.loopPaint(paintText))
 }
 
 /** Smooth C1-continuous wavy/scalloped left edge for the ID card's side strip, cached once per size. */

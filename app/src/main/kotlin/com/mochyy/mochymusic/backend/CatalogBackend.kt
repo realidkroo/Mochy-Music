@@ -40,11 +40,15 @@ import com.mochyy.mochymusic.module.catalog.StreamTrackingInfo
 import com.mochyy.mochymusic.module.catalog.VideoCaptionsInfo
 import com.mochyy.mochymusic.module.catalog.WatchEndpoint
 import com.mochyy.mochymusic.module.catalog.hasYouTubeAuthCookie
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.Proxy
@@ -62,6 +66,9 @@ class NoPackAnswerException : IOException("No answer from source pack")
 class OfflineModeException(
     message: String = "Offline mode is enabled",
 ) : IOException(message)
+
+// long enough for the first screen to be up before a source starts its own work
+private const val WarmDelayMs = 3_000L
 
 /** single runtime gateway for catalog, search, browse, radio, audio/video streams, and sync */
 object CatalogBackend {
@@ -148,6 +155,7 @@ object CatalogBackend {
         set(value) {
             field = value
             pushConfig()
+            if (!value) warmWhenSettled()
         }
 
     @Volatile
@@ -195,6 +203,31 @@ object CatalogBackend {
             pushConfig()
             module.currentVisitorData()?.takeIf { it.isNotBlank() }?.let { visitorData = it }
         }
+        warmWhenSettled()
+    }
+
+    private val warmScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var warmJob: Job? = null
+    private var warmedModule: CatalogModule? = null
+
+    // lets whichever source is on get ready once startup is done, so its first search or song doesn't wait; taking the source out calls it off
+    @Synchronized
+    private fun warmWhenSettled() {
+        val module = activeModule
+        if (module === warmedModule) return
+        warmJob?.cancel()
+        warmedModule = module
+        if (module == null) return
+        warmJob = warmScope.launch {
+            delay(WarmDelayMs)
+            if (offline) forgetWarmed(module) else runCatching { module.prewarm() }
+        }
+    }
+
+    // offline it never got ready, so going back online tries again
+    @Synchronized
+    private fun forgetWarmed(module: CatalogModule) {
+        if (warmedModule === module) warmedModule = null
     }
 
     private fun session() = CatalogSessionConfig(

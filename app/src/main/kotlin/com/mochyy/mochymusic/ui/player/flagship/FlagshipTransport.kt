@@ -3,8 +3,6 @@ package com.mochyy.mochymusic.ui.player.flagship
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +57,8 @@ import com.mochyy.mochymusic.constants.FlagshipTransportLayout
 import com.mochyy.mochymusic.ui.component.HapticCue
 import com.mochyy.mochymusic.ui.component.LocalMochyHaptics
 import com.mochyy.mochymusic.ui.component.tapOrHold
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.HoldFastFactor
 import com.mochyy.mochymusic.ui.player.HoldSlowFactor
 import com.mochyy.mochymusic.ui.player.HoldSpeed
@@ -81,6 +81,9 @@ private const val QueueIconSize = 96f
 private const val RepeatIconWidth = 80f
 private const val RepeatIconHeight = 65f
 
+// a finished song's replay arrow beside the height of the play triangle
+internal const val ReplayShare = 0.9f
+
 // how far a ten second skip goes
 private const val TenSecondsMs = 10_000L
 
@@ -96,12 +99,14 @@ fun FlagshipTransportRow(
     onQueue: () -> Unit = {},
     // tighter sizing for compact landscape columns so buttons never collide
     compact: Boolean = false,
+    // set when back, play and next travel in from the mini player
+    flight: TransportFlight? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val transportState by playerConnection.uiState.transportState.collectAsState()
     val shapes = rememberTransportShapes(small = layout != FlagshipTransportLayout.THREE)
 
-    val holdSpeed = remember(playerConnection) { HoldSpeed(playerConnection.player) }
+    val holdSpeed = remember(playerConnection) { HoldSpeed { playerConnection.player } }
     // a hold that outlives the row (the player closed under the finger) still lets go
     DisposableEffect(holdSpeed) { onDispose { holdSpeed.end() } }
 
@@ -121,11 +126,13 @@ fun FlagshipTransportRow(
         val threeTouch = minOf(if (compact) 50.dp else ButtonTouch, maxWidth * 0.27f).coerceAtLeast(36.dp)
         val fiveSkipTouch = minOf(if (compact) 42.dp else TenSkipTouch, maxWidth * 0.145f).coerceAtLeast(32.dp)
         val fiveOuterTouch = minOf(if (compact) 40.dp else 56.dp, maxWidth * 0.145f).coerceAtLeast(32.dp)
+        val circle = if (layout == FlagshipTransportLayout.THREE) 0.dp else (unit * TenCircle).coerceAtMost(maxWidth * 0.19f)
+        if (flight != null) FlightLanding(flight, shapes, unit, circle)
         when (layout) {
             FlagshipTransportLayout.THREE -> {
                 SlotRow(ThreeCentres) {
                     SkipButton(
-                        shapes = shapes, unit = unit, backwards = true,
+                        shapes = shapes, unit = unit, backwards = true, flight = flight,
                         enabled = transportState.canSkipPrevious,
                         onClick = playerConnection::seekToPrevious,
                         onHoldStart = { holdSpeed.start(HoldSlowFactor) },
@@ -136,10 +143,10 @@ fun FlagshipTransportRow(
                     )
                     PlayButton(
                         shapes = shapes, unit = unit, playing = transportState.isPlaying, ended = ended,
-                        circle = false, onClick = onPlayPause, touch = threeTouch,
+                        circle = false, onClick = onPlayPause, touch = threeTouch, flight = flight,
                     )
                     SkipButton(
-                        shapes = shapes, unit = unit, backwards = false,
+                        shapes = shapes, unit = unit, backwards = false, flight = flight,
                         enabled = transportState.canSkipNext,
                         onClick = playerConnection::seekToNext,
                         onHoldStart = { holdSpeed.start(HoldFastFactor) },
@@ -152,7 +159,6 @@ fun FlagshipTransportRow(
             }
             FlagshipTransportLayout.TEN_SECONDS, FlagshipTransportLayout.QUEUE_REPEAT -> {
                 val skipUnit = unit
-                val circle = (unit * TenCircle).coerceAtMost(maxWidth * 0.19f)
                 val playPad = minOf(if (compact) 6.dp else 14.dp, maxWidth * 0.025f)
                 SlotRow(TenCentres) {
                     if (layout == FlagshipTransportLayout.TEN_SECONDS) {
@@ -175,7 +181,7 @@ fun FlagshipTransportRow(
                         )
                     }
                     SkipButton(
-                        shapes = shapes, unit = skipUnit, backwards = true,
+                        shapes = shapes, unit = skipUnit, backwards = true, flight = flight,
                         enabled = transportState.canSkipPrevious,
                         onClick = playerConnection::seekToPrevious,
                         onHoldStart = { holdSpeed.start(HoldSlowFactor) },
@@ -187,10 +193,10 @@ fun FlagshipTransportRow(
                     PlayButton(
                         shapes = shapes, unit = unit,
                         playing = transportState.isPlaying, ended = ended,
-                        circle = true, circleSize = circle, onClick = onPlayPause, touch = circle + playPad,
+                        circle = true, circleSize = circle, onClick = onPlayPause, touch = circle + playPad, flight = flight,
                     )
                     SkipButton(
-                        shapes = shapes, unit = skipUnit, backwards = false,
+                        shapes = shapes, unit = skipUnit, backwards = false, flight = flight,
                         enabled = transportState.canSkipNext,
                         onClick = playerConnection::seekToNext,
                         onHoldStart = { holdSpeed.start(HoldFastFactor) },
@@ -264,6 +270,7 @@ private fun PlayButton(
     onClick: () -> Unit,
     circleSize: Dp = 0.dp,
     touch: Dp = ButtonTouch,
+    flight: TransportFlight? = null,
 ) {
     val haptics = LocalMochyHaptics.current
     val source = remember { MutableInteractionSource() }
@@ -274,7 +281,8 @@ private fun PlayButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(if (circle) touch else touch)
+            .landingSpot(flight, FlightPart.PLAY)
+            .size(touch)
             .graphicsLayer {
                 val s = press()
                 scaleX = s
@@ -312,7 +320,7 @@ private fun PlayButton(
                     painter = painterResource(R.drawable.replay),
                     contentDescription = null,
                     colorFilter = ColorFilter.tint(glyphColor),
-                    modifier = Modifier.size(shapes.playSize.height.let { unit * it * 0.9f }),
+                    modifier = Modifier.size(shapes.playSize.height.let { unit * it * ReplayShare }),
                 )
             } else {
                 Spacer(
@@ -339,10 +347,11 @@ private fun SkipButton(
     description: String,
     // narrower in the ten second row, where a wide one would reach into the ring beside it
     touch: Dp = ButtonTouch,
+    flight: TransportFlight? = null,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = LocalMochyHaptics.current
-    val cycle = remember { SkipCycleState() }
+    val cycle = remember(flight) { (if (backwards) flight?.previousCycle else flight?.nextCycle) ?: SkipCycleState() }
     val source = remember { MutableInteractionSource() }
     val press = pressScale(source)
     var holding by remember { mutableStateOf(false) }
@@ -362,12 +371,13 @@ private fun SkipButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .landingSpot(flight, if (backwards) FlightPart.PREVIOUS else FlightPart.NEXT)
             .size(touch)
             .graphicsLayer {
                 val s = press()
                 scaleX = s
                 scaleY = s
-                alpha = if (enabled) 1f else 0.36f
+                alpha = if (enabled) 1f else SkipDisabledAlpha
             }
             .tapOrHold(
                 enabled = enabled,

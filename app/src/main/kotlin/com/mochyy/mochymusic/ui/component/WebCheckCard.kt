@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.component
 
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -33,10 +31,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.modules.browser.WebCheckRunner
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
+import com.mochyy.mochymusic.ui.theme.squarable
 import com.mochyy.mochymusic.ui.utils.stableSystemBars
 
 private val CardFill: Color get() = com.mochyy.mochymusic.ui.theme.LookTheme.cardFill(Color(0xFF1E1E1E))
-private val CardShape = RoundedCornerShape(30.dp)
+private val CardShape by squarable { RoundedCornerShape(30.dp) }
 
 /** shows a running site check over everything once it wants a tap; until then its page sits out of sight above the screen, still attached so the check keeps running */
 @Composable

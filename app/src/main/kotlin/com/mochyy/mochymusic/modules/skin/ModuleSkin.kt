@@ -13,6 +13,7 @@ import com.mochyy.mochymusic.constants.PlayerBackgroundStyle
 import com.mochyy.mochymusic.module.bridge.shared.SurfaceBridge
 import com.mochyy.mochymusic.modules.web.resolveModulePath
 import java.io.File
+import kotlinx.serialization.json.JsonObject
 
 @Immutable
 class ModuleSkin(
@@ -29,10 +30,17 @@ class ModuleSkin(
     val actions: List<SkinAction> = emptyList(),
     val glass: SkinGlass? = null,
     val bar: SkinBar? = null,
+    /** the bar as the module wrote it, worked through again with its settings since any value can follow one */
+    val barSource: JsonObject? = null,
+    /** the same for a wide window, a phone on its side or a tablet; null leaves mochy's wide bar there */
+    val wideBarSource: JsonObject? = null,
     /** the look's own mini player: its blocks in a row beside mochy's cover, over the pill */
     val mini: SkinPlayer? = null,
     /** how tall the phone's mini player pill is and how far in from the screen's sides, when the look wants its own */
     val miniPill: SkinMiniPill? = null,
+    /** the mini player beside the wide bar, and beside the sidebar, where the look lays it out again */
+    val wideMini: SkinMini? = null,
+    val sideMini: SkinMini? = null,
     /** optional live framebuffer bridge when this skin comes from a signed code module */
     val surface: SurfaceBridge? = null,
     /** optional styling for mochy's floating lyrics bubble overlay */
@@ -47,6 +55,10 @@ class ModuleSkin(
     val sheets: List<SkinSheet> = emptyList(),
     /** how the rest of the app looks while this look is on, not only its own player */
     val theme: SkinTheme? = null,
+    /** what falls over the app and piles up on it while this is on */
+    val overlay: SkinOverlay? = null,
+    /** a scene of its own after mochy's launch animation */
+    val opening: SkinOpening? = null,
 ) {
     /** the first player, the one the look switches to when it's turned on */
     val player: SkinPlayer? get() = players.firstOrNull()
@@ -54,10 +66,15 @@ class ModuleSkin(
     // a player, lock screen, a font, a glass, a nav bar, a mini player, floating lyrics, sheet/menu style, app background or a theme changes how mochy looks; pages and menu rows alone don't
     val restyles: Boolean
         get() = players.isNotEmpty() || lockScreens.isNotEmpty() || font != null || glass != null || bar != null || mini != null ||
-            floating != null || sheet != null || appBackground != null || menuStyle != null || theme != null
+            floating != null || sheet != null || appBackground != null || menuStyle != null || theme != null || overlay != null || opening != null
+
+    private val minis: List<SkinPlayer> get() = listOfNotNull(mini, wideMini?.layout, sideMini?.layout)
 
     /** the pages that take one of mochy's own pages over */
     val takeovers: List<SkinPage> get() = pages.filter { it.replaces.isNotEmpty() }
+
+    /** fonts and shaders only come with a zip */
+    val fromZip: Boolean get() = files != null
 
     /** a picture or font a skin names: a link as it is, a path from the module's zip, or a path next to a link module's manifest */
     fun resolve(path: String?): Any? = resolveModulePath(path, files, base)
@@ -77,7 +94,7 @@ class ModuleSkin(
         }
         players.forEach { p -> p.withPages.forEach(::walk); p.variants.forEach { v -> v.player.withPages.forEach(::walk) } }
         lockScreens.forEach { p -> p.withPages.forEach(::walk); p.variants.forEach { v -> v.player.withPages.forEach(::walk) } }
-        mini?.let(::walk)
+        minis.forEach(::walk)
         sheets.forEach { walk(it.layout) }
         found
     }
@@ -114,9 +131,10 @@ class ModuleSkin(
             p.withPages.forEach(::player)
             p.variants.forEach { v -> v.player.withPages.forEach(::player) }
         }
-        mini?.let(::player)
+        minis.forEach(::player)
         sheets.forEach { player(it.layout) }
-        bar?.shader?.let { found += it.file }
+        listOfNotNull(barSource, wideBarSource).forEach { found += SkinBarParser.shaderFiles(it) }
+        bar?.layout?.let(::player)
         theme?.let { found += it.shaderFiles }
         appBackground?.let { bg ->
             pageBg(bg.background)
@@ -136,9 +154,16 @@ data class SkinGlassFallback(
     val sheen: Float = 0.08f,
 )
 
-/** the phone's mini player pill: its height and its gap from each side of the screen */
+/** the mini player's pill: its height, its gap from each side, the widest it grows, and the room before the cover for blocks of its own */
 @Immutable
-data class SkinMiniPill(val height: Dp, val side: Dp)
+data class SkinMiniPill(val height: Dp, val side: Dp, val widest: Dp? = null, val lead: Dp = 0.dp) {
+    /** the gap at each side in [room], whatever keeps the pill to its widest and in the middle */
+    fun sideIn(room: Dp): Dp = widest?.let { ((room - it) / 2).coerceAtLeast(side) } ?: side
+}
+
+/** a mini player laid out for one kind of window, blocks before the cover are in its header */
+@Immutable
+data class SkinMini(val layout: SkinPlayer, val pill: SkinMiniPill)
 
 /** a glass of the module's own for the nav bar and mini player: its agsl file, the blur it reads through, how far past the bar it may read, its own uniforms, and whether mochy still draws its hairline and shadow round the bars */
 @Immutable
@@ -157,10 +182,21 @@ data class SkinGlass(
     /** optional [blurAt0, blurAt1] range interpolated by [blurBy] (0..1) for liquid-to-blur sliders */
     val blurRange: Pair<Float, Float>? = null,
     val blurBy: String? = null,
+    /** the glass is on round buttons and pills over a page too, not only the bars; a condition so a setting can turn it off */
+    val buttons: SkinCondition? = null,
+    /** the popups wear it as well */
+    val popups: SkinCondition? = null,
+    /** the tabs go through it too while the pill is lifted, so its lens can bend and light the icons it's over */
+    val tabs: SkinCondition? = null,
+    val press: GlassPress? = null,
 ) {
     fun with(change: GlassChange): SkinGlass =
         copy(blurDp = change.blurDp ?: blurDp, marginDp = change.marginDp ?: marginDp, uniforms = uniforms + change.uniforms)
 }
+
+/** a finger on glass: how much bigger a round button gets, how bright the light in it is, and how bright the wide lamp on bars and menus is */
+@Immutable
+data class GlassPress(val swell: Float, val light: Float, val lamp: Float, val condition: SkinCondition?)
 
 /** what a setting's option changes about the module's glass while it's picked */
 @Immutable
@@ -176,6 +212,8 @@ sealed interface SkinColor {
     data object Remaining : SkinColor
     data object Chip : SkinColor
     data object Cover : SkinColor
+    /** white with a breath of the cover's colour in it, for quiet words and lines over a coloured background */
+    data class Light(val alpha: Float) : SkinColor
     data object Accent : SkinColor
     /** "$key": a colour someone typed or picked in one of the module's settings, [fallback] until it's a real colour */
     data class Setting(val key: String, val fallback: SkinColor) : SkinColor
@@ -195,6 +233,8 @@ data class SkinText(
     val wrap: Boolean = false,
     /** extra room between letters, in em */
     val spacing: Float = 0f,
+    /** how tall a line is, in em; zero keeps mochy's own */
+    val leading: Float = 0f,
 )
 
 /** [wholeApp] puts the font on every screen; without it only the module's player uses it */
@@ -224,6 +264,14 @@ data class SkinMenuButton(
 enum class MenuSide { Start, End, Hidden }
 
 // ---- the player -------------------------------------------------------------------------------
+
+/** the controls a player shares with the pages it opens: their blocks, their side margin, and when they may slide away while someone reads */
+@Immutable
+data class SkinControlStrip(val blocks: List<SkinBlock>, val padding: Dp, val hide: SkinCondition?)
+
+/** blocks down the start side of the player and of its pages, [share] of the width, holding still while a page opens beside them; what's beside them is at most [tallest] and stays in the middle */
+@Immutable
+data class SkinSide(val blocks: List<SkinBlock>, val share: Float, val tallest: Dp?)
 
 @Immutable
 data class SkinPlayer(
@@ -258,18 +306,39 @@ data class SkinPlayer(
     val menuStyle: SkinMenuStyle? = null,
     /** false hides the white bar at the top of the player; swiping down still closes it */
     val handle: Boolean = true,
+    /** the cover, words and buttons the look's mini player shares with this one travel into it as it opens, instead of it showing whole */
+    val morphs: Boolean = false,
+    /** the big cover shrinks into the small one on the player's own pages, and what's under it there comes up from the bottom */
+    val coverToPages: Boolean = false,
+    /** a lock screen made for a phone held upright, which then doesn't turn */
+    val uprightOnly: Boolean = false,
+    /** blocks held at the foot of the player and of its pages, in the very same place on each */
+    val controls: SkinControlStrip? = null,
     /** the module's own lyrics page and queue page, opened in place of mochy's from this player */
     val lyricsPage: SkinPlayer? = null,
     val queuePage: SkinPlayer? = null,
+    /** what stands beside the blocks, usually the cover on a screen that's wider than it's tall */
+    val side: SkinSide? = null,
+    /** the whole player laid out again for a screen that's wider than it's tall */
+    val landscape: SkinPlayer? = null,
+    /** and again for a tablet held upright, where a phone's full width cover would push the rest off the screen */
+    val tablet: SkinPlayer? = null,
 ) {
-    /** this player and the pages it opens, for anything that has to look through all of their blocks */
-    val withPages: List<SkinPlayer> get() = listOfNotNull(this, lyricsPage, queuePage)
+    /** this player and the pages it opens, every way up, for anything that has to look through all of their blocks */
+    val withPages: List<SkinPlayer> get() = listOfNotNull(this, lyricsPage, queuePage) + landscape?.withPages.orEmpty() + tablet?.withPages.orEmpty()
+
+    /** the layout for the way the screen is held now */
+    fun facing(sideways: Boolean, big: Boolean): SkinPlayer = if (sideways) landscape ?: this else tablet?.takeIf { big } ?: this
+
+    /** the same change made to its layouts for other screens */
+    fun turned(change: (SkinPlayer) -> SkinPlayer): SkinPlayer = copy(landscape = landscape?.let(change), tablet = tablet?.let(change))
 
     /** whether anything in it moves with the music or a loop, so the shared clock only runs when something reads it */
-    val moves: Boolean get() = layers.any { it.motion != null } || background.drawsShader || blocks.any(SkinBlock::moves) || header.any(SkinBlock::moves)
+    val moves: Boolean get() = layers.any { it.motion != null } || background.drawsShader || blocks.any(SkinBlock::moves) || header.any(SkinBlock::moves) ||
+        controls?.blocks?.any(SkinBlock::moves) == true || side?.blocks?.any(SkinBlock::moves) == true
 
     // every block, the header's too, styled wrappers and groups opened up, worked out once since the layout never changes
-    val all: List<SkinBlock> by lazy { (header + blocks).flatMap { it.walk() } }
+    val all: List<SkinBlock> by lazy { (header + side?.blocks.orEmpty() + blocks + controls?.blocks.orEmpty()).flatMap { it.walk() } }
 
     /** the built-in conditions the layout reads, so the player only follows the ones it uses */
     val flags: Set<SkinFlag> by lazy {
@@ -295,6 +364,9 @@ data class SkinPlayer(
 
     /** where each editable part sits: the part's id to the blocks marked with it */
     val partIds: Set<String> by lazy { all.mapNotNull { (it as? SkinBlock.Styled)?.part }.toSet() }
+
+    /** some cover is flipped under itself, so the background keeps a place for it */
+    val mirrors: Boolean by lazy { all.any { it is SkinBlock.Cover && it.mirror != null } }
 
     /** some words name the stream or the phone, or a condition checks lossless, so mochy only gathers stream details for players that use them */
     val audio: Boolean by lazy { SkinFlag.Lossless in flags || all.any { it is SkinBlock.Label && SkinAudioField.containsMatchIn(it.value) } }
@@ -348,7 +420,7 @@ val SkinSongInfoField = Regex("""\{(about|genres?|released|year|writers|producer
 val SkinQueueField = Regex("""\{(next(?:[1-9]|10)?(?:artist|length)?|prev(?:artist|length)?|queue(?:size|position|left|title)?)\}""", RegexOption.IGNORE_CASE)
 
 /** the clock and queue placeholders: how far in, how long, wall clock/date for lock screens, what's next and where in the queue */
-val SkinPlayerField = Regex("""\{(elapsed|remaining|length|percent|time|clock|date|shortdate|hour|minute|period|next(?:[1-9]|10)?(?:artist|length)?|prev(?:artist|length)?|queue(?:size|position|left|title)?)\}""", RegexOption.IGNORE_CASE)
+val SkinPlayerField = Regex("""\{(elapsed|remaining|length|percent|time|clock|date|shortdate|hour|minute|period|day|next(?:[1-9]|10)?(?:artist|length)?|prev(?:artist|length)?|queue(?:size|position|left|title)?)\}""", RegexOption.IGNORE_CASE)
 
 @Immutable
 data class SkinCustomise(val title: String?, val keys: List<String>)
@@ -450,6 +522,7 @@ enum class ButtonKind {
     SongEdit, VideoQuality, CanvasQuality, VideoPicker, Devices, EditPlayer,
     VolumeUp, VolumeDown, Mute, OpenPlayer,
     Rotate, FullVideo, Settings, Search, Home, Back, Unlock,
+    Autoplay, Mix, Torch, Camera,
 }
 
 enum class ShapeKind { Rect, Circle, Pill, Line }
@@ -537,6 +610,24 @@ data class SurfaceAspect(val ratio: Float?, val fill: Boolean)
 /** which way a box's colours run when it has more than one */
 enum class GradientKind { Vertical, Horizontal, Diagonal, Radial }
 
+/** a bleeding cover flipped under itself: [from] is where on the cover the blur starts, [blur] its widest in dp (or a setting's, [blurBy]), [ramp] how much of its stretch it takes to get there, [fade] how far it gives way to the background by the bottom, [shade] how dark it gets under the words of a bright cover */
+@Immutable
+data class SkinMirror(
+    val from: Float = 0.62f,
+    val blur: Float = 40f,
+    val blurBy: String? = null,
+    val ramp: Float = 0.36f,
+    val fade: Float = 0.7f,
+    val shade: Float = 0.5f,
+    val shows: SkinCondition? = null,
+) {
+    fun blurFor(values: Map<String, String>): Float = (blurBy?.let { values[it]?.toFloatOrNull() } ?: blur).coerceIn(4f, 80f)
+}
+
+/** a frosted top edge for words that stand on the cover: [blur] at its widest in dp, [to] is how far down the cover it reaches, [shade] how dark it gets there on a white picture */
+@Immutable
+data class SkinCoverTop(val blur: Float = 34f, val to: Float = 0.34f, val shade: Float = 0.56f)
+
 @Immutable
 sealed interface SkinBlock {
     /** [size] is its share of the width unless [width] or [height] fix it in dp, [aspect] is width over height, [fit] shows all of a picture or video that isn't its shape, [media] moves over the picture, [effect] is the module's shader over all of it */
@@ -555,6 +646,8 @@ sealed interface SkinBlock {
         val media: List<CoverMedia> = emptyList(),
         val effect: SkinShaderSource? = null,
         val bleed: Boolean = false,
+        val mirror: SkinMirror? = null,
+        val top: SkinCoverTop? = null,
     ) : SkinBlock
     data class Title(val text: SkinText) : SkinBlock
     data class Artist(val text: SkinText) : SkinBlock
@@ -632,7 +725,7 @@ sealed interface SkinBlock {
     /** bars, a wave or dots that follow the music as it's heard */
     data class Visualizer(val style: VisualizerStyle, val count: Int, val height: Dp, val color: SkinColor, val fill: Float, val round: Boolean) : SkinBlock
     /** one control or custom action, with mochy's icon or the module's [image] ([imageOn] while it's on: playing, liked, shuffling) */
-    data class Button(val target: SkinTarget, val size: Dp, val color: SkinColor?, val fill: SkinColor?, val image: String?, val imageOn: String?) : SkinBlock
+    data class Button(val target: SkinTarget, val size: Dp, val color: SkinColor?, val fill: SkinColor?, val image: String?, val imageOn: String?, /** recolours the picture, which keeps its own colours without one */ val tint: SkinColor? = null) : SkinBlock
     /** a plain shape to decorate with: a box, a circle, a pill or a line, filled or outlined */
     data class Shape(val kind: ShapeKind, val width: Dp?, val height: Dp, val colors: List<SkinColor>, val corner: Dp, val stroke: Dp?) : SkinBlock
     data class Time(val kind: TimeKind, val text: SkinText) : SkinBlock
@@ -723,9 +816,9 @@ sealed interface SkinBlock {
     /** blocks in a box of their own that scrolls, down or sideways; with no [height] it takes the room the column has left */
     data class Scroll(val blocks: List<SkinBlock>, val gap: Dp, val height: Dp?, val row: Boolean) : SkinBlock
     /** mochy's own lyrics, the ones on its lyrics page with their flowing animation; with no [height] it takes the room left, [header] shows mochy's cover and title over them */
-    data class MochyLyrics(val height: Dp?, val header: Boolean) : SkinBlock
+    data class MochyLyrics(val height: Dp?, val header: Boolean, /** runs to the screen's edges, its words still in line with the page */ val bleed: Boolean = false) : SkinBlock
     /** mochy's own queue with everything it does (drag to reorder, swipe away, its menus); with no [height] it takes the room left */
-    data class MochyQueue(val height: Dp?, val header: Boolean) : SkinBlock
+    data class MochyQueue(val height: Dp?, val header: Boolean, val bleed: Boolean = false, /** false leaves the playing song out, for a page that shows it above */ val nowPlaying: Boolean = true) : SkinBlock
     /** a shape drawn from svg path data, scaled from its [viewWidth] by [viewHeight] box into its own */
     data class Vector(
         val data: String,
@@ -828,6 +921,13 @@ data class SkinPage(
     val layers: List<PageBgLayer> = emptyList(),
     /** true removes outer top/side padding and floats a leading FloatingBar over full-bleed hero artwork */
     val edgeToEdge: Boolean = false,
+    /** pulled down past its top, the page opens up and its art or title grows into the room instead of the whole page stretching */
+    val pullZoom: Boolean = false,
+    /** the room on both sides of its blocks */
+    val side: Dp = 16.dp,
+    /** blur over the page's top edge, growing towards the status bar; zero for none */
+    val topBlur: Float = 0f,
+    val shelves: ShelfLook = ShelfLook(),
 ) {
     /** any block on the page asks for frosted glass or blur, so the page's background is captured for it */
     val frosted: Boolean get() = allBlocks.any { block ->
@@ -872,7 +972,7 @@ sealed interface PageBackground {
 
 @Immutable
 sealed interface PageBlock {
-    data class Heading(val text: String) : PageBlock
+    data class Heading(val text: String, val size: Float = 22f, val weight: FontWeight = FontWeight.Bold) : PageBlock
     data class Paragraph(val text: String) : PageBlock
     data class Picture(val image: String, val height: Dp, val corner: Dp) : PageBlock
     data class Button(val text: String, val link: String) : PageBlock
@@ -885,6 +985,8 @@ sealed interface PageBlock {
     data class Search(val query: String, val title: String) : PageBlock
     /** one of the module's own settings, changed right there on the page ("default", "segmented", or "grouped") */
     data class Setting(val key: String, val style: String = "default") : PageBlock
+    /** several of the module's settings as one card of rows under [title], laid out like mochy's own settings pages are right now */
+    data class SettingGroup(val title: String?, val rows: List<SettingRow>) : PageBlock
     /** blocks grouped on a card: frosted glass of [glass] dp over the page's background, or a fill */
     data class Card(
         val blocks: List<PageBlock>,
@@ -1061,6 +1163,7 @@ sealed interface PageBlock {
         val columns: Int = 3,
         val limit: Int = 9,
         val corner: Dp = 14.dp,
+        val gap: Dp = 10.dp,
         val empty: String? = null,
     ) : PageBlock
     /** user's live listening stats summary (songs played, minutes, library counts) */
@@ -1085,6 +1188,7 @@ sealed interface PageBlock {
         val showMoods: Boolean = true,
         val cardWidth: Dp = 150.dp,
         val cardCorner: Dp = 12.dp,
+        val hero: HeroCards = HeroCards(),
         val hideTopPicksKey: String? = null,
         val hideRecentsKey: String? = null,
         val hideMoodsKey: String? = null,
@@ -1098,6 +1202,14 @@ sealed interface PageBlock {
         val aspect: Float = 1.72f,
         val showNewReleases: Boolean = true,
         val cardWidth: Dp = 150.dp,
+        /** the wide new-release cards at the top */
+        val showFeatures: Boolean = true,
+        /** each group's own title over its tiles */
+        val showTitles: Boolean = true,
+        /** what's topping the charts, under the new releases */
+        val showCharts: Boolean = false,
+        val tile: MoodTile = MoodTile.Sleeve,
+        val gap: Dp = 12.dp,
         val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** unified live search experience: floating search pill, online/library switcher, filter pills, history, suggestions & results */
@@ -1108,6 +1220,19 @@ sealed interface PageBlock {
         val showSourceSwitcher: Boolean = true,
         val showFilters: Boolean = true,
         val showHistory: Boolean = true,
+        /** the mood tiles under the field while nothing is typed */
+        val browse: ExploreGrid? = null,
+        /** a tap on the field folds the page's title away, brings a way out beside it and keeps it over the results as they scroll */
+        val rises: Boolean = false,
+        val height: Dp = 44.dp,
+        /** a microphone in the empty field */
+        val mic: Boolean = false,
+        /** offers the songs and albums that were opened, not the words that were typed */
+        val finds: Boolean = false,
+        /** results as flat rows, null keeps mochy's own */
+        val row: FlatRowLook? = null,
+        val headingSize: Float = 18f,
+        val clearColor: SkinColor? = null,
         val labels: Map<String, String> = emptyMap(),
     ) : PageBlock
     /** transparent floating top chrome bar with optional back circle, title, and right glass action pill */
@@ -1115,6 +1240,23 @@ sealed interface PageBlock {
         val title: String? = null,
         val showBack: Boolean = false,
         val actions: List<String> = emptyList(),
+        val titleSize: Float = 33f,
+        /** how far apart the title's letters stand */
+        val titleSpacing: Float = -0.4f,
+        /** a thin line under the title */
+        val line: Boolean = false,
+        /** the actions as separate pieces of glass, in the order they stand */
+        val groups: List<List<String>> = listOf(actions),
+        /** how tall its buttons are */
+        val buttons: Dp = 40.dp,
+        /** the title on a line of its own under the buttons, the way a page further in has it */
+        val under: Boolean = false,
+        /** the buttons hold still over the page and the title shows between them, small, once its own has scrolled off */
+        val pinned: Boolean = false,
+        /** the buttons on both ends stand this much closer to the screen's edge than the page does */
+        val reach: Dp = 0.dp,
+        /** the room left under the buttons */
+        val foot: Dp = 4.dp,
     ) : PageBlock
     /** editorial album/playlist detail header with framed or full-bleed cover, metadata, action bar, filter & about blurb */
     data class DetailHeader(
@@ -1135,9 +1277,13 @@ sealed interface PageBlock {
     ) : PageBlock
     /** clean grouped library navigation rows (Playlists, Artists, Albums, Songs, Downloaded) with icons & chevrons */
     data class LibraryLinks(
-        val items: List<String> = listOf("playlists", "artists", "albums", "songs", "downloaded"),
+        val items: List<LibraryRow> = listOf("playlists", "artists", "albums", "songs", "downloaded").map { LibraryRow(it) },
+        val iconColor: SkinColor? = null,
         val labels: Map<String, String> = emptyMap(),
+        val row: FlatRowLook = FlatRowLook(height = 48.dp, thumb = 22.dp, gap = 14.dp, size = 18f, lastLine = false),
     ) : PageBlock
+    /** downloads and files coming in, only there while something is */
+    data object LibraryProgress : PageBlock
 
     fun walk(): List<PageBlock> = listOf(this) + when (this) {
         is Conditional -> inner.walk()
@@ -1148,6 +1294,25 @@ sealed interface PageBlock {
         else -> emptyList()
     }
 }
+
+/** one setting in a group: [segments] lays a short list out side by side, [condition] hides the row until it holds */
+@Immutable
+data class SettingRow(val key: String, val segments: Boolean = false, val condition: SkinCondition? = null)
+
+/** the tall cards at the top of the home feed */
+@Immutable
+data class HeroCards(
+    val width: Dp = 238.dp,
+    val aspect: Float = 0.73f,
+    val corner: Dp = 16.dp,
+    /** why a card was picked, over the card instead of on it */
+    val captionAbove: Boolean = false,
+    /** the first playlist as a big gradient card instead of its cover */
+    val mesh: Boolean = true,
+)
+
+/** a mood's tile: a cover peeking out at the side, or the whole cover washed in the mood's colour */
+enum class MoodTile { Sleeve, Duotone }
 
 /** what a page's control button does */
 enum class PageControl { Play, Shuffle, Original, UsePlayer }

@@ -79,10 +79,10 @@ internal class SkinPulse {
 
 /** one clock for the whole player; it only runs when the layout has something that moves, and rests under the mini player; [always] keeps it going while paused */
 @Composable
-internal fun rememberSkinPulse(needed: Boolean, preview: Boolean, always: Boolean = false): SkinPulse {
+internal fun rememberSkinPulse(needed: Boolean, preview: Boolean, always: Boolean = false, visible: (() -> Boolean)? = null): SkinPulse {
     val pulse = remember { SkinPulse() }
     val connection = LocalPlayerConnection.current
-    val showing = rememberStyleShowing()
+    val showing = visible ?: rememberStyleShowing()
     val obscured = LocalAppContentObscured.current
     val playing = connection?.isPlaying?.collectAsState()?.value == true
     LaunchedEffect(needed, preview, connection, playing, showing, always) {

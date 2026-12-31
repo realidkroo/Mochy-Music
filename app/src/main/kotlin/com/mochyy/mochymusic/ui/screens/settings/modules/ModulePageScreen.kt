@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.modules
 
+import com.mochyy.mochymusic.ui.utils.isWideLayout
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -50,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +60,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -80,6 +83,7 @@ import com.mochyy.mochymusic.modules.security.ModuleActionGuard
 import com.mochyy.mochymusic.modules.security.SafeModuleRoutes
 import com.mochyy.mochymusic.modules.skin.ActionTarget
 import com.mochyy.mochymusic.modules.skin.ButtonKind
+import com.mochyy.mochymusic.modules.skin.LibraryCollection
 import com.mochyy.mochymusic.modules.skin.ModuleSkin
 import com.mochyy.mochymusic.modules.skin.PageBlock
 import com.mochyy.mochymusic.modules.skin.SheetKind
@@ -120,6 +124,10 @@ import com.mochyy.mochymusic.ui.player.share.song.SongShare
 import com.mochyy.mochymusic.ui.player.styles.ScaledContent
 import com.mochyy.mochymusic.ui.player.styles.adjustVolume
 import com.mochyy.mochymusic.ui.player.styles.applySafeAppSetting
+import com.mochyy.mochymusic.ui.player.styles.toggleAutoplay
+import com.mochyy.mochymusic.ui.player.styles.PhoneTorch
+import com.mochyy.mochymusic.ui.player.styles.openLockCamera
+import com.mochyy.mochymusic.ui.player.styles.toggleMix
 import com.mochyy.mochymusic.ui.player.styles.iconForButton
 import com.mochyy.mochymusic.ui.player.styles.iconForSheet
 import com.mochyy.mochymusic.ui.player.video.VideoQualitySheet
@@ -255,12 +263,21 @@ internal fun ModulePage(
     insetTop: Boolean = true,
 ) {
     // a frosted card or blur block blurs the page's own background, captured only when requested
-    val glass = remember(page) { if (page.frosted) GlassState() else null }
+    val lookButtons = com.mochyy.mochymusic.ui.component.rememberSurfaceGlass(com.mochyy.mochymusic.ui.component.ChromeSurface.Button) != null
+    val glass = remember(page, lookButtons) { if (page.frosted || lookButtons) GlassState() else null }
+    // a bar pinned over the page bends everything on it and the blur at its top smears it, so for those the whole page is captured
+    val floatingOverlay = if (page.header) null else (page.blocks.firstOrNull() as? PageBlock.FloatingBar)?.takeIf { page.edgeToEdge || it.pinned }
+    val topBlur = page.topBlur > 0f && !page.header && com.mochyy.mochymusic.ui.component.rememberProgressiveBlur()
+    val over = remember(page, lookButtons, topBlur) { if (topBlur || (floatingOverlay != null && lookButtons)) GlassState() else null }
+    val listState = rememberLazyListState()
+    val pull = if (page.pullZoom && !page.header) rememberPagePull(listState) else null
     val scale = page.size.factor(LocalConfiguration.current.screenWidthDp.toFloat(), entry.values)
     var activeSheet by remember { mutableStateOf<SheetKind?>(null) }
     var subjectSearchOpen by remember { mutableStateOf(false) }
     var subjectQuery by remember { mutableStateOf("") }
     var subjectSort by remember { mutableStateOf(SubjectSort.Default) }
+    val search = rememberPageSearch(subject)
+    val rises = remember(page) { page.blocks.any { it is PageBlock.SearchLive && it.rises } }
     val blocks = PageContext(
         entry = entry,
         skin = skin,
@@ -277,14 +294,13 @@ internal fun ModulePage(
             if (!subjectSearchOpen) subjectQuery = ""
         },
         onSubjectQueryChange = { subjectQuery = it },
-        onCycleSubjectSort = {
-            subjectSort = when (subjectSort) {
-                SubjectSort.Default -> SubjectSort.Title
-                SubjectSort.Title -> SubjectSort.Artist
-                SubjectSort.Artist -> SubjectSort.Default
-            }
-        },
+        onSubjectSort = { subjectSort = it },
+        library = rememberLibraryTools(page, navController),
         edgeToEdge = page.edgeToEdge,
+        list = listState,
+        pull = pull,
+        under = glass,
+        side = page.side,
     )
     val connection = LocalPlayerConnection.current
     val needsTitleMeta = page.header && '{' in page.title
@@ -293,7 +309,10 @@ internal fun ModulePage(
     }.collectAsState()
     val obscured = com.mochyy.mochymusic.LocalAppContentObscured.current
     val sharedScope = com.mochyy.mochymusic.ui.component.LocalSharedTransitionScope.current
+    val shelfLook = remember(page) { page.shelves.copy(edge = page.side) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalShelfLook provides shelfLook) {
     Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().then(over?.let { Modifier.glassRoot(it, isActive = { !obscured.value && sharedScope?.isTransitionActive != true }) } ?: Modifier)) {
         if (page.background != null || page.layers.isNotEmpty()) {
             PageBackdrop(page, skin, glass, entry.values, subject.cover)
         } else if (glass != null) {
@@ -312,7 +331,6 @@ internal fun ModulePage(
                 page.edgeToEdge || !insetTop -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                 else -> insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).add(statusTop)
             }
-            val listState = rememberLazyListState()
             val scrollCollapse = com.mochyy.mochymusic.ui.component.LocalChromeScrollCollapse.current
             androidx.compose.runtime.LaunchedEffect(listState, scrollCollapse) {
                 if (scrollCollapse == null) return@LaunchedEffect
@@ -330,12 +348,28 @@ internal fun ModulePage(
                         lastOff = off
                     }
             }
-            val floatingOverlay = if (page.edgeToEdge) page.blocks.firstOrNull() as? PageBlock.FloatingBar else null
             val bodyBlocks = remember(page.blocks, floatingOverlay) {
-                if (floatingOverlay != null) page.blocks.drop(1) else page.blocks
+                // a pinned bar leaves its big title in the page
+                if (floatingOverlay != null && !floatingOverlay.pinned) page.blocks.drop(1) else page.blocks
             }
             val padValues = appliedInsets.asPaddingValues()
-            Box(Modifier.fillMaxSize()) {
+            // a home feed joins the list row by row, so what it shows is worked out up here
+            val feeds = bodyBlocks.mapIndexed { index, block ->
+                val feed = block.shownWith(entry.values) as? PageBlock.HomeFeed
+                if (feed == null) null else androidx.compose.runtime.key(index) { rememberHomeFeed(feed, blocks) }
+            }
+            val collections = bodyBlocks.mapIndexed { index, block ->
+                val part = block.shownWith(entry.values) as? LibraryCollection
+                if (part == null) null else androidx.compose.runtime.key(index) { rememberCollection(part, blocks) }
+            }
+            val searches = bodyBlocks.mapIndexed { index, block ->
+                val live = block.shownWith(entry.values) as? PageBlock.SearchLive
+                if (live == null) null else androidx.compose.runtime.key(index) { live to rememberSearchParts(live, search) }
+            }
+            // a list page on a wide window stands in from both sides, level with the cover in its header
+            val blockInset = if (page.edgeToEdge && isWideLayout() && bodyBlocks.any { it.shownWith(entry.values) is PageBlock.DetailHeader }) DetailSideInset else page.side
+            // art at the very top grows by itself, any other page just opens up over its first block
+            val opensRoom = bodyBlocks.firstOrNull()?.shownWith(entry.values).let { it !is PageBlock.DetailHeader && it !is PageBlock.ArtistShowcase }
                 ScaledContent(scale) {
                     LazyColumn(
                         state = listState,
@@ -343,36 +377,66 @@ internal fun ModulePage(
                             top = padValues.calculateTopPadding(),
                             bottom = padValues.calculateBottomPadding() + 28.dp,
                         ),
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().then(if (pull != null) Modifier.nestedScroll(pull.connection) else Modifier),
                     ) {
-                        itemsIndexed(bodyBlocks, key = { i, b -> "$i:${b::class.simpleName}" }) { _, block ->
-                            // these pad themselves, so their carousels run to the screen's edges instead of stopping 16dp short
-                            val isFullBleedBlock = block is PageBlock.DetailHeader || block is PageBlock.ArtistShowcase ||
-                                block is PageBlock.HomeFeed || block is PageBlock.ExploreGrid || block is PageBlock.SearchLive
-                            val sidePad = if (isFullBleedBlock) 0.dp else 16.dp
-                            Box(Modifier.fillMaxWidth().padding(horizontal = sidePad)) {
-                                PageSingleBlock(block, blocks, glass)
+                        bodyBlocks.forEachIndexed { index, whole ->
+                            // looked at without its "when", or a block with one would be padded a second time and sit further in than the rest
+                            val block = whole.shownWith(entry.values) ?: return@forEachIndexed
+                            val feed = feeds[index]
+                            if (feed != null) {
+                                homeFeed(feed, "$index")
+                                return@forEachIndexed
                             }
-                            Spacer(Modifier.height(if (isFullBleedBlock) 4.dp else 10.dp))
+                            val part = collections[index]
+                            if (part != null) {
+                                collection(part, "$index", blockInset)
+                                return@forEachIndexed
+                            }
+                            val found = searches[index]
+                            if (found != null) {
+                                searchRows(found.first, blocks, search, found.second, "$index:search")
+                                return@forEachIndexed
+                            }
+                            item(key = "$index:${block::class.simpleName}", contentType = block::class) {
+                                // these pad themselves, so their carousels run to the screen's edges instead of stopping 16dp short
+                                val isFullBleedBlock = block is PageBlock.DetailHeader || block is PageBlock.ArtistShowcase ||
+                                    block is PageBlock.ExploreGrid
+                                val room: @Composable (@Composable () -> Unit) -> Unit = { inside -> if (rises && block is PageBlock.FloatingBar) FoldsForSearch(search) { inside() } else inside() }
+                                room { Column(Modifier.fillMaxWidth().then(if (index == 0 && opensRoom) Modifier.pullRoom(pull) else Modifier)) {
+                                    Box(Modifier.fillMaxWidth().padding(horizontal = if (isFullBleedBlock) 0.dp else blockInset)) {
+                                        PageSingleBlock(block, blocks, glass)
+                                    }
+                                    Spacer(Modifier.height(if (isFullBleedBlock) 4.dp else 10.dp))
+                                } }
+                            }
                         }
                     }
                 }
-                if (floatingOverlay != null) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .fillMaxWidth()
-                            .windowInsetsPadding(statusTop.union(insets.only(WindowInsetsSides.Horizontal)))
-                            .padding(horizontal = 16.dp),
-                    ) {
-                        PageFloatingBarBlock(floatingOverlay, blocks)
-                    }
-                }
+        }
+        }
+        val risen = remember(page) { page.blocks.firstNotNullOfOrNull { (it as? PageBlock.SearchLive)?.takeIf { live -> live.rises } } }
+        if (topBlur && over != null) PageTopBlur(over, listState, page.topBlur, past = if (risen != null && search.open) searchRoom(risen) else 0.dp)
+        if (risen != null && !page.header) {
+            val slot = page.blocks.drop(if (floatingOverlay != null && !floatingOverlay.pinned) 1 else 0).indexOf(risen)
+            ScaledContent(scale) {
+                PageSearchOver(risen, blocks, search, listState, "$slot:search", WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding(), over)
+            }
+        }
+        if (floatingOverlay != null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.stableStatusBars.union(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal)))
+                    .padding(horizontal = page.side),
+            ) {
+                PageFloatingBarBlock(floatingOverlay, blocks, over, held = true)
             }
         }
         activeSheet?.let { kind ->
             PageNativeSheetHost(kind = kind, page = blocks, onDismiss = { activeSheet = null })
         }
+    }
     }
 }
 
@@ -395,9 +459,23 @@ internal class PageContext(
     val subjectSort: SubjectSort = SubjectSort.Default,
     val onToggleSubjectSearch: () -> Unit = {},
     val onSubjectQueryChange: (String) -> Unit = {},
-    val onCycleSubjectSort: () -> Unit = {},
+    val onSubjectSort: (SubjectSort) -> Unit = {},
+    /** what a page showing the library can do with it, null on every other page */
+    val library: LibraryTools? = null,
     val edgeToEdge: Boolean = false,
+    /** the page's own list, for a block that loads more as its end comes up */
+    val list: androidx.compose.foundation.lazy.LazyListState? = null,
+    /** how far the page is pulled down past its top, null while pages just stretch */
+    val pull: PagePull? = null,
+    /** what a glass button on the page sees through itself */
+    val under: GlassState? = null,
+    /** how far the page keeps its blocks from the screen's sides */
+    val side: Dp = 16.dp,
 )
+
+// the block itself once its "when" holds, null while it doesn't
+private fun PageBlock.shownWith(values: Map<String, String>): PageBlock? =
+    if (this is PageBlock.Conditional) inner.takeIf { condition.holdsFor(values) }?.shownWith(values) else this
 
 // the blocks one after another; containers and cards recurse through the same renderer
 @Composable
@@ -418,6 +496,7 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
         }
         // the module's own setting, changed right here the same way as on its page
         is PageBlock.Setting -> PageStyledSettingBlock(block, page)
+        is PageBlock.SettingGroup -> PageSettingGroupBlock(block, page)
         is PageBlock.Card -> PageCardBlock(block, glass, page) { PageBlocks(block.blocks, page, glass = null) }
         is PageBlock.Shader -> PageShaderBlock(block, page.skin, page.entry.values)
         is PageBlock.Blur -> PageBlurBlock(block, page, glass)
@@ -469,6 +548,7 @@ private fun PageSingleBlock(block: PageBlock, page: PageContext, glass: GlassSta
         is PageBlock.DetailHeader -> PageDetailHeaderBlock(block, page)
         is PageBlock.ArtistShowcase -> PageArtistShowcaseBlock(block, page)
         is PageBlock.LibraryLinks -> PageLibraryLinksBlock(block, page)
+        PageBlock.LibraryProgress -> PageLibraryProgressBlock(page)
         is PageBlock.Cover, is PageBlock.Control, is PageBlock.Player, PageBlock.Styles -> PageLiveBlock(block, page)
         else -> PageBlockView(block, page)
     }
@@ -691,6 +771,10 @@ internal fun rememberPageActionRunner(page: PageContext): (ActionTarget) -> Unit
                     ButtonKind.Like -> connection?.toggleLike()
                     ButtonKind.Shuffle -> connection?.toggleShuffle()
                     ButtonKind.Repeat -> connection?.toggleRepeat()
+                    ButtonKind.Autoplay -> scope.launch { toggleAutoplay(context, connection) }
+                    ButtonKind.Mix -> scope.launch { toggleMix(context) }
+                    ButtonKind.Torch -> PhoneTorch.toggle(context)
+                    ButtonKind.Camera -> openLockCamera(context)
                     ButtonKind.Forward -> connection?.let { it.seekTo((it.player.currentPosition + 10_000L).coerceAtLeast(0L)) }
                     ButtonKind.Rewind -> connection?.let { it.seekTo((it.player.currentPosition - 10_000L).coerceAtLeast(0L)) }
                     ButtonKind.Forward30 -> connection?.let { it.seekTo((it.player.currentPosition + 30_000L).coerceAtLeast(0L)) }
@@ -866,7 +950,7 @@ private fun PageBlockView(block: PageBlock, page: PageContext) {
     val navController = page.navController
     when (block) {
         is PageBlock.Heading -> Text(
-            page.subject.fill(block.text, page.entry.values, playing), fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Color.White,
+            page.subject.fill(block.text, page.entry.values, playing), fontFamily = InterFontFamily, fontWeight = block.weight, fontSize = block.size.sp, color = Color.White,
             modifier = Modifier.padding(top = 8.dp),
         )
         is PageBlock.Paragraph -> Text(

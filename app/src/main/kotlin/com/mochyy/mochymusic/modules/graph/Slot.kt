@@ -42,8 +42,11 @@ enum class Slot(
 
     val children: List<Slot> get() = entries.filter { it.parent == this }
 
-    /** stream and download can fold out into a node per source, each with its quality behind it */
-    val splittable: Boolean get() = this == Stream || this == Download
+    /** a stack can fold out into a node per source; accounts can't, since pausing one there does nothing */
+    val splittable: Boolean get() = !switchOnly && this != Accounts
+
+    /** its sources can each have a quality of their own */
+    val hasQuality: Boolean get() = this == Stream || this == Download
 
     companion object {
         /** the slots the packs node feeds directly, in the order its sockets run down its edge */
@@ -76,13 +79,10 @@ object SlotItems {
     val CanvasSources = listOf(CanvasApple, CanvasTidal, CanvasSpotify)
 }
 
-/** the nodes a split stream or download shows, one per source with its quality behind it; built from the stack, never saved */
+/** the nodes a split slot shows, one per source and its quality behind it where it has one; built from the stack, never saved */
 object SplitNodes {
+    /** where a stream source's sound leaves for audio lab */
     const val AudioSocket = "audio"
-    private const val AudioPrefix = "audio:stream:"
-    fun audioId(id: String) = AudioPrefix + id
-    fun isAudio(nodeId: String?) = nodeId?.startsWith(AudioPrefix) == true
-
     const val QualitySocket = "quality"
     private const val SourcePrefix = "src:"
     private const val QualityPrefix = "qual:"
@@ -98,7 +98,6 @@ object SplitNodes {
     /** the slot and the source a sub-node belongs to, null for every other node */
     fun parse(nodeId: String?): Pair<Slot, String>? {
         val rest = when {
-            isAudio(nodeId) -> nodeId!!.removePrefix("audio:")
             isSource(nodeId) -> nodeId!!.removePrefix(SourcePrefix)
             isQuality(nodeId) -> nodeId!!.removePrefix(QualityPrefix)
             else -> return null

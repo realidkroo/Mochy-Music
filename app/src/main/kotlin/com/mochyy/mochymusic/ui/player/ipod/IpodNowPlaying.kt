@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.ui.player.models.TrackInfo
+import com.mochyy.mochymusic.ui.player.scrollsWhileOpen
 import com.mochyy.mochymusic.ui.player.styles.LivePosition
 import com.mochyy.mochymusic.ui.player.styles.rememberDurationMs
 import com.mochyy.mochymusic.ui.player.styles.rememberLivePosition
@@ -138,7 +139,7 @@ private fun SongText(track: TrackInfo, scale: IpodScale, marquee: Boolean) {
             modifier = if (marquee) {
                 Modifier
                     .graphicsLayer()
-                    .basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, repeatDelayMillis = 2000, velocity = 24.dp)
+                    .basicMarquee(iterations = scrollsWhileOpen(Int.MAX_VALUE), initialDelayMillis = 2000, repeatDelayMillis = 2000, velocity = 24.dp)
             } else Modifier,
         )
         SongLine(track.artist, scale)

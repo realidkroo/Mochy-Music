@@ -2,7 +2,6 @@
 
 package com.mochyy.mochymusic.ui.component
 
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -22,6 +21,10 @@ import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.tween
+import com.mochyy.mochymusic.ui.theme.LookControls
 import com.mochyy.mochymusic.ui.theme.LookShapes
 import com.mochyy.mochymusic.ui.theme.LookTheme
 import com.mochyy.mochymusic.ui.utils.animateFloatOnChange
@@ -31,7 +34,7 @@ private val TrackHeight = 32.dp
 private val ThumbSize = 24.dp
 private val ThumbInset = (TrackHeight - ThumbSize) / 2
 private val Grey = Color(0xFF8E8E93)
-private val SwitchSpec = tween<Float>(150)
+private val SwitchSpec by curved(MotionGroup.TABS) { MotionGroup.TABS.tween<Float>(150) }
 
 @Composable
 fun AppSwitch(
@@ -41,6 +44,10 @@ fun AppSwitch(
     enabled: Boolean = true,
     thumbContent: (@Composable () -> Unit)? = null,
 ) {
+    LookControls.switch?.let { look ->
+        LookSwitch(look, checked, onCheckedChange, modifier, enabled)
+        return
+    }
     val haptics = LocalMochyHaptics.current
     val alpha = if (enabled) 1f else 0.38f
     // a theme that draws things as lines gets an outlined track, and a thumb that lights up in its colour when on

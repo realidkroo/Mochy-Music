@@ -49,7 +49,13 @@ import com.mochyy.mochymusic.LocalDatabase
 import com.mochyy.mochymusic.LocalDownloadUtil
 import com.mochyy.mochymusic.LocalPlayerConnection
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.constants.CrossfadeEnabledKey
+import com.mochyy.mochymusic.constants.CrossmixMode
+import com.mochyy.mochymusic.constants.CrossmixModeKey
+import com.mochyy.mochymusic.constants.DefaultTransitionMode
 import com.mochyy.mochymusic.constants.FloatingLyricsKey
+import com.mochyy.mochymusic.constants.InfiniteQueueKey
+import com.mochyy.mochymusic.constants.transitionModeOf
 import com.mochyy.mochymusic.db.MusicDatabase
 import com.mochyy.mochymusic.db.entities.SpeedDialItem
 import com.mochyy.mochymusic.di.ModulesEntryPoint
@@ -78,6 +84,7 @@ import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
@@ -98,6 +105,7 @@ internal fun SkinButton(block: SkinBlock.Button, context: SkinContext, modifier:
         modifier = modifier,
         active = on && picture == null && block.fill == null,
         picture = picture,
+        pictureTint = block.tint?.let(context::color),
     )
 }
 
@@ -186,6 +194,17 @@ private fun rememberTargetOn(target: SkinTarget, context: SkinContext): Boolean 
         ButtonKind.PlayPause, ButtonKind.Play -> connection.uiState.transportState.collectAsState().value.isPlaying
         ButtonKind.Shuffle -> connection.uiState.transportState.collectAsState().value.shuffleModeEnabled
         ButtonKind.Repeat -> connection.uiState.transportState.collectAsState().value.repeatMode != Player.REPEAT_MODE_OFF
+        ButtonKind.Autoplay -> com.mochyy.mochymusic.utils.rememberPreference(InfiniteQueueKey, defaultValue = true).value
+        ButtonKind.Mix -> {
+            val android = LocalContext.current
+            val on by remember(android) { android.dataStore.data.map { transitionModeOf(it) != CrossmixMode.OFF } }.collectAsState(initial = true)
+            on
+        }
+        ButtonKind.Torch -> {
+            val android = LocalContext.current
+            androidx.compose.runtime.LaunchedEffect(Unit) { PhoneTorch.watch(android) }
+            PhoneTorch.isOn
+        }
         ButtonKind.Like -> connection.uiState.trackInfo.collectAsState().value.liked
         ButtonKind.Library -> {
             val id = connection.mediaMetadata.collectAsState().value?.id
@@ -425,6 +444,7 @@ private val SafeLockScreenButtons = setOf(
     ButtonKind.Forward, ButtonKind.Rewind, ButtonKind.Forward30, ButtonKind.Rewind30, ButtonKind.Restart,
     ButtonKind.VolumeUp, ButtonKind.VolumeDown, ButtonKind.Mute,
     ButtonKind.Close, ButtonKind.Back, ButtonKind.Unlock,
+    ButtonKind.Torch, ButtonKind.Camera, ButtonKind.Output,
 )
 
 private fun runControl(
@@ -437,6 +457,8 @@ private fun runControl(
     context: SkinContext,
 ) {
     if (context.lockScreen && kind !in SafeLockScreenButtons) return
+    // mochy's own sheet can't come up over the keyguard, android's can
+    if (context.lockScreen && kind == ButtonKind.Output) return openSystemOutputs(android)
     when (kind) {
         ButtonKind.PlayPause -> connection?.togglePlayPause()
         ButtonKind.Play -> connection?.player?.play()
@@ -446,6 +468,10 @@ private fun runControl(
         ButtonKind.Like -> connection?.toggleLike()
         ButtonKind.Shuffle -> connection?.toggleShuffle()
         ButtonKind.Repeat -> connection?.toggleRepeat()
+        ButtonKind.Autoplay -> scope.launch { toggleAutoplay(android, connection) }
+        ButtonKind.Mix -> scope.launch { toggleMix(android) }
+        ButtonKind.Torch -> PhoneTorch.toggle(android)
+        ButtonKind.Camera -> openLockCamera(android)
         ButtonKind.Lyrics -> context.actions.onLyrics?.invoke()
         ButtonKind.Queue -> context.actions.onQueue?.invoke()
         ButtonKind.Forward -> {
@@ -542,6 +568,22 @@ internal fun adjustVolume(context: Context, direction: Int) {
     runCatching { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI) }
 }
 
+/** songs like these keep coming after the queue, or it ends where it ends */
+internal suspend fun toggleAutoplay(context: Context, connection: PlayerConnection?) {
+    val next = context.dataStore.data.first()[InfiniteQueueKey] == false
+    // the service also drops or finds the songs to come, the setting alone would leave them there
+    connection?.service?.setInfiniteQueueEnabled(next) ?: context.dataStore.edit { it[InfiniteQueueKey] = next }
+}
+
+/** songs that run into each other or not, the way the transition page switches it */
+internal suspend fun toggleMix(context: Context) {
+    context.dataStore.edit { prefs ->
+        val next = if (transitionModeOf(prefs) == CrossmixMode.OFF) DefaultTransitionMode else CrossmixMode.OFF
+        prefs[CrossmixModeKey] = next.name
+        prefs[CrossfadeEnabledKey] = next != CrossmixMode.OFF
+    }
+}
+
 @DrawableRes
 internal fun iconForButton(kind: ButtonKind, on: Boolean = false): Int = when (kind) {
     ButtonKind.PlayPause -> if (on) R.drawable.pause else R.drawable.play
@@ -552,6 +594,10 @@ internal fun iconForButton(kind: ButtonKind, on: Boolean = false): Int = when (k
     ButtonKind.Like -> if (on) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill
     ButtonKind.Shuffle -> if (on) R.drawable.shuffle_on else R.drawable.shuffle
     ButtonKind.Repeat -> if (on) R.drawable.repeat_on else R.drawable.repeat
+    ButtonKind.Autoplay -> R.drawable.auto_play
+    ButtonKind.Mix -> R.drawable.ic_mix_it
+    ButtonKind.Torch -> R.drawable.torch
+    ButtonKind.Camera -> R.drawable.photo_camera
     ButtonKind.Lyrics -> R.drawable.lyrics
     ButtonKind.Queue -> R.drawable.queue_music
     ButtonKind.Forward, ButtonKind.Forward30 -> R.drawable.forward
@@ -625,6 +671,7 @@ internal fun iconForSheet(kind: SheetKind): Int = when (kind) {
 private val Toggles = setOf(
     ButtonKind.Like, ButtonKind.Shuffle, ButtonKind.Repeat, ButtonKind.PlayPause,
     ButtonKind.Library, ButtonKind.Download, ButtonKind.Pin, ButtonKind.FloatingLyrics,
+    ButtonKind.Autoplay, ButtonKind.Mix, ButtonKind.Torch,
 )
 private const val SeekStepMs = 10_000L
 private const val SeekBigStepMs = 30_000L

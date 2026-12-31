@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -38,21 +39,22 @@ import com.mochyy.mochymusic.modules.skin.SkinTimeline
 import com.mochyy.mochymusic.ui.player.styles.PoseSum
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import com.mochyy.mochymusic.modules.skin.BarDrive
 
 // the module's shader filling the bar over the glass, native agsl on android 13+ or gles 3.0 fallback on older android
 @Composable
-internal fun BarShader(active: ActiveBar, pill: NavPillState, tabCount: Int, accent: Color, pureBlack: Boolean, obscured: () -> Boolean) {
+internal fun BarShader(active: ActiveBar, pill: NavPillState, tabCount: Int, accent: Color, pureBlack: Boolean, obscured: () -> Boolean, stage: BarStage) {
     val program = active.program ?: return
     val source = active.bar.shader ?: return
     val chrome = if (pureBlack) Color.Black else Color(0xFF131313)
     if (program.isNative && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        NativeBarShader(program, source, pill, tabCount, accent, chrome, obscured)
+        NativeBarShader(program, source, pill, tabCount, active.bar.rowPadding, accent, chrome, obscured, stage)
         return
     }
     val transpiled = program.shader as? TranspiledAgsl ?: return
     var failed by remember(program) { mutableStateOf(false) }
     if (!failed) {
-        FallbackBarShader(transpiled, program.declared, source, pill, tabCount, accent, chrome, obscured, onFailed = { failed = true })
+        FallbackBarShader(transpiled, program.declared, source, pill, tabCount, active.bar.rowPadding, accent, chrome, obscured, stage, onFailed = { failed = true })
     }
 }
 
@@ -63,9 +65,11 @@ private fun NativeBarShader(
     source: SkinShaderSource,
     pill: NavPillState,
     tabCount: Int,
+    rowPadding: Dp,
     accent: Color,
     chrome: Color,
     obscured: () -> Boolean,
+    stage: BarStage,
 ) {
     val brush = remember(program) { ShaderBrush(program.shader.asAgslPaintShader()) }
     val time = rememberBarTime(running = "time" in program.declared, obscured = obscured)
@@ -86,11 +90,12 @@ private fun NativeBarShader(
                 if ("pillLift" in declared) shader.setAgslUniform("pillLift", pill.lift.value)
                 if ("pressed" in declared) shader.setAgslUniform("pressed", pill.lift.value)
                 if ("pill" in declared) {
-                    val rect = pill.forGlass(size, NavRowPadding.toPx(), tabCount, this)?.rect
+                    val rect = pill.forGlass(size, rowPadding.toPx(), tabCount, this)?.rect
                     if (rect != null) shader.setAgslUniform("pill", rect.left, rect.top, rect.right, rect.bottom) else shader.setAgslUniform("pill", 0f, 0f, 0f, 0f)
                 }
                 if ("accent" in declared) shader.setAgslColorUniform("accent", accent.toArgb())
                 if ("chrome" in declared) shader.setAgslColorUniform("chrome", chrome.toArgb())
+                BarStageUniforms.forEach { (name, read) -> if (name in declared) shader.setAgslUniform(name, read(stage)) }
                 source.uniforms.forEach { (name, value) -> if (name in declared) shader.setAgslUniform(name, value) }
                 drawRect(brush)
             },
@@ -104,14 +109,17 @@ private fun FallbackBarShader(
     source: SkinShaderSource,
     pill: NavPillState,
     tabCount: Int,
+    rowPadding: Dp,
     accent: Color,
     chrome: Color,
     obscured: () -> Boolean,
+    stage: BarStage,
     onFailed: () -> Unit,
 ) {
     val time = rememberBarTime(running = "time" in declared, obscured = obscured)
+    val followed = remember(declared) { BarStageUniforms.filterKeys { it in declared }.toList() }
     val realDensity = LocalDensity.current
-    val navPadPx = with(realDensity) { NavRowPadding.toPx() }
+    val navPadPx = with(realDensity) { rowPadding.toPx() }
     val accentArgb = accent.toArgb()
     val chromeArgb = chrome.toArgb()
     FallbackGlShaderBox(
@@ -166,7 +174,8 @@ private fun FallbackBarShader(
             out.chromeArgb = chromeArgb
             sig = sig * 31L + chromeArgb
         }
-        out.custom = source.uniforms
+        // where the page is goes in with the module's own numbers, only for a shader that asks
+        out.custom = if (followed.isEmpty()) source.uniforms else source.uniforms + followed.associate { (name, read) -> name to read(stage).also { sig = sig * 31L + it.toRawBits() } }
         if (source.uniforms.isNotEmpty()) {
             source.uniforms.forEach { (k, v) ->
                 if (k in declared) sig = sig * 31L + v.toRawBits()
@@ -175,6 +184,15 @@ private fun FallbackBarShader(
         sig
     }
 }
+
+// what the page is doing, for a bar shader that wants to move with it: 0 to 1 over a screenful or so, and px a second for the speed
+private val BarStageUniforms: Map<String, (BarStage) -> Float> = mapOf(
+    "pageScroll" to { stage -> stage.along(BarDrive.Scroll, 600f) },
+    "pagePull" to { stage -> stage.along(BarDrive.Pull, 160f) },
+    "pageSpeed" to { stage -> stage.along(BarDrive.Speed, 3000f) },
+    "barFold" to { stage -> stage.fold() },
+    "barIdle" to { stage -> if (stage.idle) 1f else 0f },
+)
 
 // seconds the bar has been showing with the app in front; it rests behind the player and in the background
 @Composable

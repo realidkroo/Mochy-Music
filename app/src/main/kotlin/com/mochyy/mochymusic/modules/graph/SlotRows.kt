@@ -55,7 +55,7 @@ data class SlotView(
     val addable: List<StackRow>,
     /** lyrics only: the order decides instead of the lyrics with the most features */
     val orderDecides: Boolean = false,
-    /** stream and download folded out into a node per source */
+    /** folded out into a node per source */
     val split: Boolean = false,
     /** each source's quality node, by source id, for the ones that offer a choice */
     val qualities: Map<String, QualityView> = emptyMap(),
@@ -116,7 +116,7 @@ object SlotRows {
                 addable = addable,
                 orderDecides = slot == Slot.Lyrics && inputs.lyricsOrderDecides,
                 split = graph.isSplit(slot),
-                qualities = if (slot.splittable) qualities(slot, rows, byId, inputs) else emptyMap(),
+                qualities = if (slot.hasQuality) qualities(slot, rows, byId, inputs) else emptyMap(),
             )
         }
     }

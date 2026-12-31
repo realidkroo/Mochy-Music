@@ -51,6 +51,7 @@ import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
 import com.mochyy.mochymusic.ui.component.bleedHorizontally
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.screens.audiolab.LabChip
 import com.mochyy.mochymusic.ui.screens.audiolab.LabChips
 import com.mochyy.mochymusic.ui.screens.settings.integrations.integrationManageRoute
@@ -129,6 +130,7 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
             Spacer(Modifier.height(12.dp))
             DashedSlot(stringResource(R.string.byos_import_pack), onClick = findMore, compact = packs.isNotEmpty())
         } else {
+            if (category == ModuleCategory.Special) SpecialShelf(shelf, viewModel)
             if (rowChoices.size > 1) {
                 // runs out to the screen's edges, so a swipe never cuts a capsule off at the page's margin
                 LabChips(
@@ -157,7 +159,7 @@ fun ModuleCategoryScreen(navController: NavController, category: ModuleCategory,
                         leading = { Spacer(Modifier.width(ShelfPadding - 8.dp)) },
                         trailing = { Spacer(Modifier.width(ShelfPadding - 8.dp)) },
                     )
-                    AnimatedVisibility(sorting && sort == ShelfSort.Yours, enter = fadeIn(), exit = fadeOut()) {
+                    AnimatedVisibility(sorting && sort == ShelfSort.Yours, enter = fadeIn(tween()), exit = fadeOut(tween())) {
                         Text(
                             stringResource(R.string.done),
                             fontFamily = InterFontFamily, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color.Black, maxLines = 1,

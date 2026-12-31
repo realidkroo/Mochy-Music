@@ -2,7 +2,6 @@ package com.mochyy.mochymusic.ui.player.studio
 
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -21,6 +20,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.constants.PlayerBottomBarStyle
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import androidx.compose.runtime.withFrameNanos
@@ -31,7 +34,7 @@ import kotlin.math.abs
 enum class StudioStage { PLAYER, SELECTOR, EDIT, COVER, MIDDLE, MENU, BAR }
 
 /** the sheets the editor opens over itself */
-enum class StudioSheet { CONTROLS, SEEKBAR, END_TIME, MENU_SLOT, COVER_OPTIONS, DISC_LABEL, POSTER, IPOD, BEDSIDE }
+enum class StudioSheet { CONTROLS, SEEKBAR, END_TIME, MENU_SLOT, COVER_OPTIONS, COVER_MODE, DISC_LABEL, POSTER, IPOD, BEDSIDE }
 
 /** frames the selector's cards get to be built before the player shrinks into them */
 private const val PrepareFrames = 2
@@ -39,7 +42,7 @@ private const val PrepareFrames = 2
 private const val HandoffFrames = 3
 
 /** one smooth, slightly unhurried spring for every move in the studio, so it all flows as one */
-internal val StudioSpring: AnimationSpec<Float> = spring(dampingRatio = 0.88f, stiffness = 210f)
+internal val StudioSpring: AnimationSpec<Float> by curved(MotionGroup.TAPS) { spring(dampingRatio = 0.88f, stiffness = 210f) }
 
 // a value the studio animates, drags write it directly with no coroutine so it tracks the finger exactly, letting go settles it and writing it cancels any settle
 @Stable
@@ -242,7 +245,7 @@ class PlayerStudioState internal constructor(
         selectorLockMode = on
         lockMode.animateTo(
             if (on) 1f else 0f,
-            spec = androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            spec = tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         )
     }
 
@@ -294,8 +297,8 @@ class PlayerStudioState internal constructor(
         when (target) {
             StudioStage.PLAYER -> {
                 selectorLockMode = false
-                lockMode.animateTo(0f, spec = androidx.compose.animation.core.tween(200))
-                if (handoff.value > 0f) handoff.animateTo(0f, spec = androidx.compose.animation.core.tween(280, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                lockMode.animateTo(0f, spec = tween(200))
+                if (handoff.value > 0f) handoff.animateTo(0f, spec = tween(280, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
                 selector.animateTo(0f, velocity = selectorVelocity); edit.animateTo(0f); cover.animateTo(0f)
                 backdrop.animateTo(0f); middle.animateTo(0f); menu.animateTo(0f); bar.animateTo(0f)
                 page.animateTo(liveColumn.toFloat())
@@ -438,6 +441,8 @@ fun tileLayout(
     anchors: StudioAnchors,
     fullCover: Boolean,
     barStyle: PlayerBottomBarStyle,
+    // where the cover is when that isn't where it was measured
+    card: Rect? = null,
 ): TileLayout = with(density) {
     val margin = TileMargin.toPx()
     val pad = TilePadding.toPx()
@@ -493,7 +498,7 @@ fun tileLayout(
         )
     }
 
-    val cover = anchors.cover.value.takeIf { it.width > 0f } ?: Rect(margin, height * 0.1f, width - margin, height * 0.5f)
+    val cover = card ?: anchors.cover.value.takeIf { it.width > 0f } ?: Rect(margin, height * 0.1f, width - margin, height * 0.5f)
     val middle = anchors.middle.takeIf { it.width > 0f } ?: Rect(0f, height * 0.62f, width, height * 0.74f)
     val transport = anchors.transport.value.takeIf { it.width > 0f } ?: Rect(0f, height * 0.78f, width, height * 0.86f)
     val bar = anchors.bar(barStyle).value.takeIf { it.width > 0f }

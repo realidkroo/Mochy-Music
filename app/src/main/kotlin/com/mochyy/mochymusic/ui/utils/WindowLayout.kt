@@ -7,7 +7,10 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 // a phone on its side is always wider than this, a phone held upright never is, and every tablet is
 private const val WideMinWidthDp = 600
@@ -35,6 +38,15 @@ fun isTvLayout(): Boolean =
 @Composable
 @ReadOnlyComposable
 fun isLandscapeLayout(): Boolean = isWideLayout() && isLandscapeWindow() && !isTvLayout()
+
+// the window as a page sees it with [taken] of its width given to something beside it, so its columns and halves are measured on what's left
+@Composable
+fun rememberNarrowed(taken: Dp): Configuration {
+    val configuration = LocalConfiguration.current
+    return remember(configuration, taken) {
+        if (taken <= 0.dp) configuration else Configuration(configuration).apply { screenWidthDp = (screenWidthDp - taken.value.toInt()).coerceAtLeast(1) }
+    }
+}
 
 // which way the window may turn: upright unless landscape is unlocked in Experimental, with any holds on top, the newest winning
 object WindowTurning {

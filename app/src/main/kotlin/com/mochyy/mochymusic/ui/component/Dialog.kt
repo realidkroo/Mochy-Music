@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.component
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -48,6 +49,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.mochyy.mochymusic.R
 
+import com.mochyy.mochymusic.ui.theme.LookControls
 import kotlinx.coroutines.delay
 
 @Composable
@@ -64,6 +66,10 @@ fun DefaultDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        LookControls.dialog?.let { look ->
+            LookDialogPanel(look, modifier) { LookDialogBody(look, icon, title, buttons, content) }
+            return@Dialog
+        }
         Surface(
             modifier = Modifier.padding(24.dp),
             shape = AlertDialogDefaults.shape,
@@ -151,7 +157,8 @@ fun ActionPromptDialog(
         } else null,
         buttons = {
             if (onReset != null) {
-                Row(modifier = Modifier.weight(1f)) {
+                // lined-up buttons share the row evenly, so this one doesn't push itself to the start
+                Row(modifier = Modifier.weight(1f), horizontalArrangement = if (LookControls.dialog?.evenButtons == true) Arrangement.Center else Arrangement.Start) {
                     TextButton(
                         onClick = { onReset() },
                     ) {
@@ -189,6 +196,10 @@ fun ListDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
+        LookControls.dialog?.let { look ->
+            LookDialogPanel(look, modifier.padding(vertical = look.padding)) { LazyColumn(content = content) }
+            return@Dialog
+        }
         Surface(
             modifier = Modifier.padding(24.dp),
             shape = AlertDialogDefaults.shape,

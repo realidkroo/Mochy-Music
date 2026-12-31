@@ -1,7 +1,6 @@
 package com.mochyy.mochymusic.ui.screens.settings
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -30,6 +29,9 @@ import com.mochyy.mochymusic.R
 import com.mochyy.mochymusic.constants.CrossmixMode
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.MotionGroup
+import com.mochyy.mochymusic.ui.motion.curved
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.screens.audiolab.LabCollapsible
 import com.mochyy.mochymusic.ui.screens.audiolab.LabColors
 import com.mochyy.mochymusic.ui.screens.audiolab.LabStage
@@ -45,7 +47,7 @@ private val BigStageHeight = 156.dp
 private val MinStageHeight = 44.dp
 private val CardPadding = 14.dp
 private val CardShape by squarable { RoundedCornerShape(26.dp) }
-private val CardSpring = spring<Float>(dampingRatio = 0.86f, stiffness = 360f)
+private val CardSpring by curved(MotionGroup.TAPS) { spring<Float>(dampingRatio = 0.86f, stiffness = 360f) }
 
 // where a card is heading, read only in layout and draw so the move never recomposes the page
 private class CardMotion(val x: State<Float>, val width: State<Float>, val row: State<Float>, val opened: State<Float>)

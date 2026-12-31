@@ -6,8 +6,6 @@ import android.graphics.Shader
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -104,6 +102,8 @@ import com.mochyy.mochymusic.ui.component.detail.TrackSubtitleStyle
 import com.mochyy.mochymusic.ui.component.detail.TrackTitleStyle
 import com.mochyy.mochymusic.ui.component.lookCover
 import com.mochyy.mochymusic.ui.component.pressBounce
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.CanvasArtworkPlayer
 import com.mochyy.mochymusic.ui.screens.search.SearchAvatar
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -162,6 +162,7 @@ internal fun ArtistBanner(
     // a look that keeps the photo sharp up top and frosts only under the name passes false and a shorter bottom band
     topBlur: Boolean = true,
     bottomBlurFraction: Float = 0.55f,
+    pulled: () -> Float = { 0f },
 ) {
     val context = LocalContext.current
     val mediaLayer = rememberGraphicsLayer()
@@ -183,6 +184,7 @@ internal fun ArtistBanner(
         follow = -0.8f,
         // the loop is still once the page moves, so the soft copy blurs a still frame
         softFrom = 0.02f,
+        pulled = pulled,
         modifier = Modifier
             .fillMaxWidth()
             .height(height),
@@ -258,9 +260,9 @@ private fun BoxScope.BannerBlurBand(
             Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color.Black.copy(alpha = 0.85f), 1f to Color.Black)
         }
     }
-    // high quality on android 13+ grows the blur toward the edge in one pass; a faded fixed blur bloomed around bright parts
+    // medium and high on android 13+ grow the blur toward the edge in one pass; a faded fixed blur bloomed around bright parts
     val smooth = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
-        com.mochyy.mochymusic.ui.component.LocalBlurQuality.current == com.mochyy.mochymusic.constants.BlurQuality.HIGH
+        com.mochyy.mochymusic.ui.component.LocalBlurQuality.current.growsBlur
     DownscaledBlur(
         radius = { BlurEffectCache.effectiveRadius(radius) },
         tileMode = Shader.TileMode.CLAMP,
@@ -743,7 +745,8 @@ internal fun ArtistTopBar(
         if (showChrome) {
             ProgressiveGlassBackground(
                 state = glassState,
-                maxBlurRadius = { 34f },
+                // grows with the bar, a whole blur faded in over the rows made their text glow
+                maxBlurRadius = { 34f * morph().coerceIn(0f, 1f) },
                 tint = background.value.copy(alpha = 0.4f),
                 foundationColor = background.value,
                 direction = BlurDirection.BottomToTop,

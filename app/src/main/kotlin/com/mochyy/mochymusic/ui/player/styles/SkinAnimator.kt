@@ -24,8 +24,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.LocalPlayerConnection
+import com.mochyy.mochymusic.constants.CrossmixMode
+import com.mochyy.mochymusic.constants.InfiniteQueueKey
+import com.mochyy.mochymusic.constants.transitionModeOf
 import com.mochyy.mochymusic.modules.skin.EnterKind
 import com.mochyy.mochymusic.modules.skin.PoseProp
 import com.mochyy.mochymusic.modules.skin.SkinBlock
@@ -37,6 +41,7 @@ import com.mochyy.mochymusic.modules.skin.SkinRepeat
 import com.mochyy.mochymusic.modules.skin.SkinTimeline
 import com.mochyy.mochymusic.modules.skin.SkinTrigger
 import com.mochyy.mochymusic.ui.component.BlurEffectCache
+import com.mochyy.mochymusic.utils.dataStore
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -56,6 +61,8 @@ internal class SkinLive {
     var repeat by mutableStateOf(false)
     var repeatOne by mutableStateOf(false)
     var singing by mutableStateOf(false)
+    var autoplay by mutableStateOf(false)
+    var mix by mutableStateOf(false)
 }
 
 @Composable
@@ -92,6 +99,15 @@ internal fun rememberSkinLive(flags: Set<SkinFlag>, preview: Boolean, clock: Lyr
                 }
             }
             if (needsLike) launch { connection.uiState.trackInfo.collect { live.liked = it.liked } }
+        }
+    }
+    val needsSwitches = SkinFlag.Autoplay in flags || SkinFlag.Mix in flags
+    val android = LocalContext.current
+    LaunchedEffect(android, needsSwitches, preview) {
+        if (!needsSwitches || preview) return@LaunchedEffect
+        android.dataStore.data.collect {
+            live.autoplay = it[InfiniteQueueKey] ?: true
+            live.mix = transitionModeOf(it) != CrossmixMode.OFF
         }
     }
     return live
@@ -275,7 +291,7 @@ internal class PoseSum {
     }
 }
 
-private fun SkinKeyframes.addTo(pose: PoseSum, t: Float, fallback: Easing, weight: Float = 1f) {
+internal fun SkinKeyframes.addTo(pose: PoseSum, t: Float, fallback: Easing, weight: Float = 1f) {
     for (track in tracks) pose.add(track.prop, track.valueAt(t, fallback), weight)
 }
 

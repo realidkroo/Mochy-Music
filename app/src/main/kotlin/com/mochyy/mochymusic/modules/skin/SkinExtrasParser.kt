@@ -88,7 +88,9 @@ internal object SkinExtrasParser {
 
     /** reads a boolean, float, or rich glass object: { blur, progressive, ramp, tint, bleed, outline, shader, uniforms } */
     fun glassConfig(element: JsonElement?, fromZip: Boolean, defaultBlur: Float = DefaultGlassBlur): Pair<Float?, SkinGlassConfig?> = when (element) {
-        is JsonPrimitive -> {
+        is JsonPrimitive -> if (element.contentOrNull?.trim()?.lowercase() == "look") {
+            defaultBlur to SkinGlassConfig(blur = defaultBlur, look = true)
+        } else {
             val radius = (element.booleanOrNull?.let { if (it) defaultBlur else null } ?: element.contentOrNull?.toFloatOrNull())
                 ?.coerceIn(0f, SkinAnimationParser.MaxBlur)
             radius to radius?.let { SkinGlassConfig(blur = it) }
@@ -104,7 +106,7 @@ internal object SkinExtrasParser {
                 element.string("shader")?.takeIf { name -> ShaderKinds.any { name.endsWith(it, ignoreCase = true) } }
             } else null
             val shader = shaderFile?.let { SkinShaderSource(it, shaderUniforms(element["uniforms"], SkinPlayerParser.PlayerUniforms)) }
-            radius to SkinGlassConfig(radius, progressive, ramp, tint, bleed, outline, shader)
+            radius to SkinGlassConfig(radius, progressive, ramp, tint, bleed, outline, shader, look = element.string("use")?.lowercase() == "look")
         }
         else -> null to null
     }
@@ -194,10 +196,11 @@ internal object SkinExtrasParser {
             }?.coerceIn(0f, 48f),
             stroke = o.float("stroke")?.coerceIn(0.5f, 4f)?.dp,
             strokeColor = skinColor(o.string("strokeColor")),
+            popup = o["popup"] as? JsonObject,
         )
         return style.takeIf {
             it.surface != null || it.rowSurface != null || it.ink != null || it.accent != null ||
-                it.corner != null || it.rowCorner != null || it.dim != null || it.glass != null || it.stroke != null
+                it.corner != null || it.rowCorner != null || it.dim != null || it.glass != null || it.stroke != null || it.popup != null
         }
     }
 

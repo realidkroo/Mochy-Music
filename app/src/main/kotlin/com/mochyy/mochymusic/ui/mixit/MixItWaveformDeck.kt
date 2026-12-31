@@ -8,8 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.tween as loopTween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,6 +70,8 @@ import com.mochyy.mochymusic.db.entities.PlaylistTransition
 import com.mochyy.mochymusic.mixit.MixItEffect
 import com.mochyy.mochymusic.mixit.MixItLimits
 import com.mochyy.mochymusic.mixit.MixItPlanner
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.theme.CircleShape
 import com.mochyy.mochymusic.ui.theme.InterFontFamily
 import com.mochyy.mochymusic.ui.theme.RoundedCornerShape
@@ -154,7 +155,7 @@ internal fun MixItWaveformDeck(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1_500, easing = LinearEasing),
+                animation = loopTween(1_500, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "waveScanPos",
@@ -188,7 +189,7 @@ internal fun MixItWaveformDeck(
             onJumpTo = { newStart ->
                 val maxStart = (currentOutDur - 500L).coerceAtLeast(0L)
                 val snapped = if (currentDraft.snapToBeat) {
-                    MixItPlanner.snapToNearestBeat(newStart, currentOutAnalysis)
+                    MixItPlanner.snapToBarOrBeat(newStart, currentOutAnalysis)
                 } else newStart
                 currentOnChange(currentDraft.copy(outStartMs = snapped.coerceIn(0L, maxStart)))
             },
@@ -390,11 +391,11 @@ internal fun MixItWaveformDeck(
                             if (working.snapToBeat) {
                                 val snapped = when (target) {
                                     ActiveDrag.OutWave -> working.copy(
-                                        outStartMs = MixItPlanner.snapToNearestBeat(working.outStartMs, currentOutAnalysis)
+                                        outStartMs = MixItPlanner.snapToBarOrBeat(working.outStartMs, currentOutAnalysis)
                                             .coerceIn(0L, (currentOutDur - 500L).coerceAtLeast(0L)),
                                     )
                                     ActiveDrag.InWave -> working.copy(
-                                        inStartMs = MixItPlanner.snapToNearestBeat(working.inStartMs, currentInAnalysis)
+                                        inStartMs = MixItPlanner.snapToBarOrBeat(working.inStartMs, currentInAnalysis)
                                             .coerceIn(0L, (currentInDur - 500L).coerceAtLeast(0L)),
                                     )
                                     ActiveDrag.WindowLeft, ActiveDrag.WindowRight -> working.copy(
@@ -766,7 +767,7 @@ internal fun MixItWaveformDeck(
             onJumpTo = { newStart ->
                 val maxStart = (currentInDur - 500L).coerceAtLeast(0L)
                 val snapped = if (currentDraft.snapToBeat) {
-                    MixItPlanner.snapToNearestBeat(newStart, currentInAnalysis)
+                    MixItPlanner.snapToBarOrBeat(newStart, currentInAnalysis)
                 } else newStart
                 currentOnChange(currentDraft.copy(inStartMs = snapped.coerceIn(0L, maxStart)))
             },

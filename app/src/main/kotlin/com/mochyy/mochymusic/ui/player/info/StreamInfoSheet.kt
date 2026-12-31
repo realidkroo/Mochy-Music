@@ -4,7 +4,6 @@ package com.mochyy.mochymusic.ui.player.info
 
 import android.text.format.Formatter
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +49,7 @@ import com.mochyy.mochymusic.constants.SignalPathKey
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.playback.MusicService
 import com.mochyy.mochymusic.playback.PlayingFrom
+import com.mochyy.mochymusic.ui.motion.spring
 import com.mochyy.mochymusic.ui.player.info.analysis.AudioAnalysisBanner
 import com.mochyy.mochymusic.ui.player.info.analysis.AudioAnalysisSheet
 import com.mochyy.mochymusic.ui.player.menu.LocalMenuSheetStack

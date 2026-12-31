@@ -23,6 +23,8 @@ object WidgetActions {
     const val UPDATE_WIDGET = "com.mochyy.mochymusic.widget.UPDATE_WIDGET"
     const val REPEAT = "com.mochyy.mochymusic.widget.REPEAT"
     const val SHUFFLE = "com.mochyy.mochymusic.widget.SHUFFLE"
+
+    fun isOne(action: String?): Boolean = action?.startsWith("com.mochyy.mochymusic.widget.") == true
 }
 
 // one request-code slot per action, so the idle card and the service never wire the same button differently

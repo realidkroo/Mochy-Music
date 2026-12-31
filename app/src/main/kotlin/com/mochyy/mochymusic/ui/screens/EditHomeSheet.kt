@@ -7,8 +7,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -71,6 +69,8 @@ import com.mochyy.mochymusic.constants.HomeSectionOrderKey
 import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.PopupSheetState
 import com.mochyy.mochymusic.ui.component.sheetHandleRoom
+import com.mochyy.mochymusic.ui.motion.spring
+import com.mochyy.mochymusic.ui.motion.tween
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.player.menu.MenuSurface
 import com.mochyy.mochymusic.ui.theme.CircleShape
@@ -246,8 +246,8 @@ internal fun EditHomeSheetContent(
             }
             AnimatedVisibility(
                 visible = isCustomized,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(tween()),
+                exit = fadeOut(tween()),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

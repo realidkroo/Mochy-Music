@@ -2,6 +2,7 @@
 
 package com.mochyy.mochymusic.ui.screens.settings.storage
 
+import com.mochyy.mochymusic.ui.motion.tween
 import kotlinx.coroutines.launch
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -229,8 +230,8 @@ private fun CacheLimitCard(limit: Int, onLimitChange: (Int) -> Unit, appliesLate
         }
         AnimatedVisibility(
             visible = appliesLater,
-            enter = expandVertically() + fadeIn(),
-            exit = shrinkVertically() + fadeOut(),
+            enter = expandVertically(tween()) + fadeIn(tween()),
+            exit = shrinkVertically(tween()) + fadeOut(tween()),
         ) {
             Text(
                 stringResource(R.string.storage_cache_applies_later),
