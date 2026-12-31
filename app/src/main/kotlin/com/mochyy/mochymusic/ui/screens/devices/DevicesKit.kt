@@ -43,6 +43,7 @@ import com.mochyy.mochymusic.link.DeviceKind
 import com.mochyy.mochymusic.link.phone.PhoneLinkHost
 import com.mochyy.mochymusic.link.phone.PhonePairing
 import com.mochyy.mochymusic.link.remote.RemoteControl
+import com.mochyy.mochymusic.link.remote.Steering
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.component.pressBounce
@@ -68,24 +69,20 @@ interface DevicesEntryPoint {
 
 // lazily resolves link singletons so opening settings or player never starts the phone link accept thread until needed
 @Immutable
-class DevicesLink(
-    private val appContext: android.content.Context,
-    private val entry: DevicesEntryPoint,
-) {
+class DevicesLink(private val entry: DevicesEntryPoint) {
     val host: PhoneLinkHost get() = entry.phoneLinkHost()
     val remote: RemoteControl get() = entry.remoteControl()
-    val pairing: PhonePairing get() = entry.phonePairing()
 
-    val isActive: Boolean get() = PhoneLinkHost.instantiated.value || PhoneLinkHost.hasPairedDevices(appContext)
-    val hostOrNull: PhoneLinkHost? get() = if (isActive) entry.phoneLinkHost() else null
-    val remoteOrNull: RemoteControl? get() = if (isActive) entry.remoteControl() else null
+    // the remote while it steers something, null without building it
+    val steering: RemoteControl? get() = if (Steering.target.value == null) null else remote
+    val pairing: PhonePairing get() = entry.phonePairing()
 }
 
 @Composable
 fun rememberDevicesLink(): DevicesLink {
     val context = LocalContext.current.applicationContext
     return remember(context) {
-        DevicesLink(context, EntryPointAccessors.fromApplication(context, DevicesEntryPoint::class.java))
+        DevicesLink(EntryPointAccessors.fromApplication(context, DevicesEntryPoint::class.java))
     }
 }
 
@@ -139,6 +136,20 @@ internal fun GroupLabel(text: String, modifier: Modifier = Modifier) {
         fontSize = 12.sp,
         color = Muted,
         modifier = modifier.padding(start = 2.dp, bottom = 8.dp),
+    )
+}
+
+// stands where the control buttons were while another phone steers this one, so the two never steer each other
+@Composable
+internal fun SteeredByNotice(name: String) {
+    Text(
+        stringResource(R.string.devices_steered_by, name),
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 18.sp,
+        color = Muted,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MenuRowSurface).padding(horizontal = 16.dp, vertical = 14.dp),
     )
 }
 

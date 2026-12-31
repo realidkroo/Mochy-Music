@@ -2,7 +2,7 @@
 
 package com.mochyy.mochymusic.ui.player.menu
 
-import com.mochyy.mochymusic.ui.screens.devices.rememberDevicesLink
+import com.mochyy.mochymusic.link.remote.Steering
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -81,11 +81,8 @@ fun SongDetailsSheet(
         playerConnection.service.playingFrom.map { it.containsKey(song.id) }.distinctUntilChanged()
     }.collectAsState(initial = false)
     // while this phone steers a device the song plays there, so the stream info is the one that device sent
-    val devicesLink = rememberDevicesLink()
-    val hostStarted by com.mochyy.mochymusic.link.phone.PhoneLinkHost.instantiated.collectAsState()
-    val remote = remember(devicesLink, hostStarted) { devicesLink.remoteOrNull }
-    val steering by remember(remote) { remote?.target ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
-    val steeredNow by remember(remote) { remote?.now ?: kotlinx.coroutines.flow.MutableStateFlow(null) }.collectAsState()
+    val steering by Steering.target.collectAsState()
+    val steeredNow by Steering.now.collectAsState()
     val remoteStream = steeredNow?.stream?.takeIf { steering != null && it.songId == song.id }
     val database = LocalDatabase.current
     val context = LocalContext.current

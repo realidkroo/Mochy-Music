@@ -9,6 +9,7 @@
     <string name="devices_options">Options</string>
     <string name="devices_control">Control</string>
     <string name="devices_controlling_button">Controlling</string>
+    <string name="devices_steered_by">This device is being controlled by %1$s</string>
     <string name="devices_device_settings">Device settings</string>
     <string name="devices_status_controlling">Controlling it from here</string>
     <string name="devices_status_connected_detail">You can control each other</string>
