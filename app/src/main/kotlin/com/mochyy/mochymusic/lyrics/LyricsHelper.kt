@@ -8,12 +8,17 @@ import com.mochyy.mochymusic.constants.LyricsOrderOverrideKey
 import com.mochyy.mochymusic.constants.LyricsProviderOrderKey
 import com.mochyy.mochymusic.constants.PreferredLyricsProvider
 import com.mochyy.mochymusic.constants.PreferredLyricsProviderKey
+import com.mochyy.mochymusic.db.entities.LyricsEntity
 import com.mochyy.mochymusic.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.mochyy.mochymusic.extensions.toEnum
 import com.mochyy.mochymusic.models.MediaMetadata
+import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.modules.graph.Slot
 import com.mochyy.mochymusic.utils.NetworkConnectivityObserver
+import com.mochyy.mochymusic.utils.OfflineMode
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.reportException
+import com.mochyy.mochymusic.viewmodels.LyricsMenuViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +32,15 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -63,7 +76,11 @@ constructor(
 
     private val cache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
     private val bestCache = LruCache<String, LyricsWithProvider>(BEST_CACHE_SIZE)
+    private val replacementMisses = LruCache<String, Int>(REPLACEMENT_MISS_CACHE_SIZE)
     private var currentLyricsJob: Job? = null
+
+    private val _configVersion = MutableStateFlow(0)
+    val configVersion: StateFlow<Int> = _configVersion.asStateFlow()
 
     private class InFlightEntry(
         val job: Deferred<LyricsWithProvider>,
@@ -79,6 +96,90 @@ constructor(
 
     private val lookupScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    init {
+        lookupScope.launch {
+            combine(
+                LyricsProviderRegistry.version
+                    .map { LyricsProviderRegistry.providerNames }
+                    .distinctUntilChanged(),
+                AppRoutes.plan
+                    .map { it.isLive(Slot.Lyrics) to it.paused[Slot.Lyrics].orEmpty() }
+                    .distinctUntilChanged(),
+                context.dataStore.data
+                    .map { prefs ->
+                        Triple(
+                            prefs[LyricsProviderOrderKey].orEmpty(),
+                            prefs[LyricsOrderOverrideKey] ?: false,
+                            prefs[PreferredLyricsProviderKey].orEmpty(),
+                        )
+                    }
+                    .distinctUntilChanged(),
+            ) { _, _, _ -> Unit }
+                .drop(1)
+                .collect { invalidateCaches() }
+        }
+    }
+
+    private fun invalidateCaches() {
+        bestCache.evictAll()
+        cache.evictAll()
+        replacementMisses.evictAll()
+        for ((id, entry) in inFlight.entries.toList()) {
+            if (inFlight.remove(id, entry)) {
+                entry.job.cancel()
+            }
+        }
+        _configVersion.update { it + 1 }
+    }
+
+    private fun isNetworkAvailable(): Boolean = !OfflineMode.isOn && try {
+        networkConnectivity.isCurrentlyConnected()
+    } catch (e: Exception) {
+        true
+    }
+
+    private suspend fun awaitProvidersReady() {
+        if (!LyricsProviderRegistry.hasOnlineProviders || !AppRoutes.plan.value.compiled) {
+            withTimeoutOrNull(StartupWaitMs) {
+                runCatching { moduleRegistry.get().awaitStartup() }
+            }
+        }
+    }
+
+    fun isProviderActive(providerName: String): Boolean =
+        AppRoutes.isLive(Slot.Lyrics) &&
+            !AppRoutes.isPaused(Slot.Lyrics, providerName) &&
+            LyricsProviderRegistry.getProviderByName(providerName)?.isEnabled(context) == true
+
+    private fun isAllowedCachedProvider(providerName: String): Boolean =
+        providerName == EmbeddedLyrics.Provider ||
+            providerName == LyricsMenuViewModel.USER_EDITED ||
+            isProviderActive(providerName)
+
+    // returns true only when stored lyrics come from a provider that is now disabled or paused and can be replaced online
+    suspend fun shouldRefreshStored(stored: LyricsEntity): Boolean {
+        if (stored.lyrics == LYRICS_NOT_FOUND) return false
+        if (stored.provider == EmbeddedLyrics.Provider || stored.provider == LyricsMenuViewModel.USER_EDITED) return false
+        if (!isNetworkAvailable()) return false
+        awaitProvidersReady()
+        if (!AppRoutes.isLive(Slot.Lyrics)) return false
+        val activeProviders = resolveLyricsProviders()
+        if (activeProviders.isEmpty()) return false
+        if (activeProviders.any { it.name == stored.provider }) return false
+        return replacementMisses.get(stored.id) != _configVersion.value
+    }
+
+    // guards Room persistence so transient failures or misses never wipe valid stored lyrics
+    fun shouldPersistResult(songId: String, existing: LyricsEntity?, fresh: LyricsWithProvider): Boolean {
+        if (!shouldCache(fresh)) return false
+        if (existing != null && existing.lyrics != LYRICS_NOT_FOUND && fresh.lyrics == LYRICS_NOT_FOUND) {
+            replacementMisses.put(songId, _configVersion.value)
+            return false
+        }
+        replacementMisses.remove(songId)
+        return true
+    }
+
     // picks the best lyrics from the enabled providers by script, timing, features and provider order, forcerefresh skips the cache so a refetch can't get back the result it threw away
     suspend fun getLyrics(
         mediaMetadata: MediaMetadata,
@@ -88,7 +189,10 @@ constructor(
         if (forceRefresh) {
             bestCache.remove(id)
         } else {
-            bestCache.get(id)?.let { return it }
+            bestCache.get(id)?.let { cached ->
+                if (isAllowedCachedProvider(cached.provider)) return cached
+                bestCache.remove(id)
+            }
         }
         val entry = acquireEntry(id, mediaMetadata, forceRefresh)
         entry.job.start()
@@ -143,24 +247,13 @@ constructor(
         }
 
         // offline mode counts as no network: lyrics already saved for the song still show
-        val isNetworkAvailable = !com.mochyy.mochymusic.utils.OfflineMode.isOn && try {
-            networkConnectivity.isCurrentlyConnected()
-        } catch (e: Exception) {
-
-            true
-        }
-
-        if (!isNetworkAvailable) {
+        if (!isNetworkAvailable()) {
             // not "not found": nothing was asked, and saying so would be saved as the answer
             return LyricsWithProvider(LYRICS_NOT_FOUND, NoConnectionProvider)
         }
 
-        // wait for preinstalled packs (mochy-essentials) to finish booting before concluding there are no lyrics providers
-        if (!LyricsProviderRegistry.hasOnlineProviders) {
-            withTimeoutOrNull(StartupWaitMs) {
-                runCatching { moduleRegistry.get().awaitStartup() }
-            }
-        }
+        // wait for preinstalled packs (mochy-essentials) and initial route plan before reading providers
+        awaitProvidersReady()
 
         val providers = resolveLyricsProviders()
         // never return a cacheable "Unknown" when no providers are loaded or enabled, or cold-start races poison the 7-day miss cache
@@ -185,6 +278,10 @@ constructor(
                 best = withContext(Dispatchers.Default) { pickBest(mediaMetadata, candidates, providers.size, orderFirst) }
             }
             if (best == null) return@withPermit LyricsWithProvider(LYRICS_NOT_FOUND, "Unknown")
+            // discard results from providers that were disabled or paused while the lookup was running
+            if (!isProviderActive(best.providerName)) {
+                return@withPermit LyricsWithProvider(LYRICS_NOT_FOUND, NotReadyProvider)
+            }
             val result = LyricsWithProvider(best.lyrics, best.providerName)
             bestCache.put(mediaMetadata.id, result)
             result
@@ -494,27 +591,23 @@ constructor(
 
         val cacheKey = "$songArtists-$songTitle".replace(" ", "")
         cache.get(cacheKey)?.let { results ->
-            results.forEach {
-                callback(it)
+            if (results.all { isProviderActive(it.providerName) }) {
+                results.forEach {
+                    callback(it)
+                }
+                return
             }
-            return
+            cache.remove(cacheKey)
         }
 
         // offline mode counts as no network: lyrics already saved for the song still show
-        val isNetworkAvailable = !com.mochyy.mochymusic.utils.OfflineMode.isOn && try {
-            networkConnectivity.isCurrentlyConnected()
-        } catch (e: Exception) {
-
-            true
-        }
-
-        if (!isNetworkAvailable) {
-
+        if (!isNetworkAvailable()) {
             return
         }
 
         val allResult = mutableListOf<LyricsResult>()
         val providers = resolveLyricsProviders()
+        val startVersion = _configVersion.value
         currentLyricsJob = CoroutineScope(SupervisorJob()).launch {
             providers.forEach { provider ->
                 if (provider.isEnabled(context)) {
@@ -530,7 +623,9 @@ constructor(
                     }
                 }
             }
-            cache.put(cacheKey, allResult)
+            if (_configVersion.value == startVersion) {
+                cache.put(cacheKey, allResult)
+            }
         }
 
         currentLyricsJob?.join()
@@ -546,6 +641,9 @@ constructor(
 
         // the picked lyrics of the last songs, so going back to one doesn't ask anyone
         private const val BEST_CACHE_SIZE = 50
+
+        // songs where active providers failed to replace lyrics from a disabled provider under the current config
+        private const val REPLACEMENT_MISS_CACHE_SIZE = 100
 
         // ask the top provider first before touching secondary volunteer servers
         private const val FIRST_WAVE = 1

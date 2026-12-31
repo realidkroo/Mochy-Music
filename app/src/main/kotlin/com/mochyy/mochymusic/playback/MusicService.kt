@@ -771,12 +771,15 @@ class MusicService :
 
     suspend fun fetchLyricsForMixIt(item: MediaItem): String? = withContext(Dispatchers.IO) {
         val stored = runCatching { database.lyrics(item.mediaId).first() }.getOrNull()?.takeIf { it.stillStands() }
-        if (stored != null) return@withContext stored.lyrics.takeUnless { it == LyricsEntity.LYRICS_NOT_FOUND }
-        val metadata = item.metadata ?: return@withContext null
+        if (stored != null && !lyricsHelper.shouldRefreshStored(stored)) {
+            return@withContext stored.lyrics.takeUnless { it == LyricsEntity.LYRICS_NOT_FOUND }
+        }
+        val fallback = stored?.lyrics?.takeUnless { it == LyricsEntity.LYRICS_NOT_FOUND }
+        val metadata = item.metadata ?: return@withContext fallback
         val found = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
-            runCatching { lyricsHelper.getLyrics(metadata) }.getOrNull()
-        } ?: return@withContext null
-        if (!com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(found)) return@withContext null
+            runCatching { lyricsHelper.getLyrics(metadata, forceRefresh = stored != null) }.getOrNull()
+        } ?: return@withContext fallback
+        if (!lyricsHelper.shouldPersistResult(metadata.id, stored, found)) return@withContext fallback
         runCatching {
             database.query { upsert(LyricsEntity.fromLookup(metadata.id, found.lyrics, found.provider)) }
         }
@@ -1471,20 +1474,22 @@ class MusicService :
             currentMediaMetadata.distinctUntilChangedBy { it?.id },
             dataStore.data.map { it[ShowLyricsKey] ?: false }.distinctUntilChanged(),
             appInForegroundFlow,
-        ) { mediaMetadata, showLyrics, visible ->
+            lyricsHelper.configVersion,
+        ) { mediaMetadata, showLyrics, visible, _ ->
             Triple(mediaMetadata, showLyrics, visible)
         }.collectLatest(scope) { (mediaMetadata, showLyrics, visible) ->
             // skip background lyrics fetches when the ui is hidden so track changes don't wake every lyrics provider
-            if (visible && showLyrics && mediaMetadata != null && database.lyrics(mediaMetadata.id)
-                    .first()?.stillStands() != true
-            ) {
-                // brief debounce so rapid track skips cancel before hitting any lyrics server
-                delay(350)
-                val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata)
-                // offline or packs still loading: nothing was asked; try again once ready
-                if (com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(lyricsWithProvider)) {
-                    database.query {
-                        upsert(LyricsEntity.fromLookup(mediaMetadata.id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
+            if (visible && showLyrics && mediaMetadata != null) {
+                val existing = database.lyrics(mediaMetadata.id).first()
+                if (existing == null || !existing.stillStands() || lyricsHelper.shouldRefreshStored(existing)) {
+                    // brief debounce so rapid track skips cancel before hitting any lyrics server
+                    delay(350)
+                    val lyricsWithProvider = lyricsHelper.getLyrics(mediaMetadata, forceRefresh = existing != null)
+                    // offline, packs still loading, or miss against valid stored lyrics: keep existing row untouched
+                    if (lyricsHelper.shouldPersistResult(mediaMetadata.id, existing, lyricsWithProvider)) {
+                        database.query {
+                            upsert(LyricsEntity.fromLookup(mediaMetadata.id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
+                        }
                     }
                 }
             }
@@ -7001,12 +7006,15 @@ class MusicService :
         // the next song's lyrics usually aren't fetched yet, so fetch and keep them now since synced lines say where its voice comes in
         override suspend fun lyrics(item: MediaItem): String? = withContext(Dispatchers.IO) {
             val stored = runCatching { database.lyrics(item.mediaId).first() }.getOrNull()?.takeIf { it.stillStands() }
-            if (stored != null) return@withContext stored.lyrics.takeUnless { it == LyricsEntity.LYRICS_NOT_FOUND }
-            val metadata = item.metadata ?: return@withContext null
+            if (stored != null && !lyricsHelper.shouldRefreshStored(stored)) {
+                return@withContext stored.lyrics.takeUnless { it == LyricsEntity.LYRICS_NOT_FOUND }
+            }
+            val fallback = stored?.lyrics?.takeUnless { it == LyricsEntity.LYRICS_NOT_FOUND }
+            val metadata = item.metadata ?: return@withContext fallback
             val found = kotlinx.coroutines.withTimeoutOrNull(10_000L) {
-                runCatching { lyricsHelper.getLyrics(metadata) }.getOrNull()
-            } ?: return@withContext null
-            if (!com.mochyy.mochymusic.lyrics.LyricsHelper.shouldCache(found)) return@withContext null
+                runCatching { lyricsHelper.getLyrics(metadata, forceRefresh = stored != null) }.getOrNull()
+            } ?: return@withContext fallback
+            if (!lyricsHelper.shouldPersistResult(metadata.id, stored, found)) return@withContext fallback
             runCatching {
                 database.query { upsert(LyricsEntity.fromLookup(metadata.id, found.lyrics, found.provider)) }
             }

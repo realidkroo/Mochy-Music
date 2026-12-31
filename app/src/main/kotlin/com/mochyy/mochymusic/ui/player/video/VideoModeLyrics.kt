@@ -161,7 +161,8 @@ internal fun rememberVideoLyrics(): VideoLyrics {
     val entity = connection.currentLyrics.collectAsState().value?.takeIf { it.id == metadata?.id }
     // the flagship's card is what usually asks for a song's lyrics; here nothing else does
     val loader: LyricsScreenViewModel = hiltViewModel()
-    LaunchedEffect(metadata?.id) { metadata?.let(loader::ensureLyricsLoaded) }
+    val lyricsConfigVersion by loader.configVersion.collectAsState()
+    LaunchedEffect(metadata?.id, lyricsConfigVersion) { metadata?.let(loader::ensureLyricsLoaded) }
     val parsed = remember(entity?.lyrics) {
         val raw = entity?.lyrics
         if (raw.isNullOrBlank() || raw == LYRICS_NOT_FOUND) {

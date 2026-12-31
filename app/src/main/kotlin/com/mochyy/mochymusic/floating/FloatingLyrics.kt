@@ -244,12 +244,15 @@ class FloatingLyrics(
             .distinctUntilChanged()
             .collectLatest { found ->
                 state.offsetMs = found.shift
-                val raw = found.saved?.lyrics
-                if (raw == null) {
+                val saved = found.saved
+                val raw = saved?.lyrics
+                if (saved == null || raw == null) {
                     // nothing saved yet: fetched once and saved, and the saved copy comes back through here
                     source.fetch(metadata)
                     return@collectLatest
                 }
+                // keep showing saved lyrics while refreshing in the background if their provider is now disabled or paused
+                if (source.shouldRefresh(saved)) launch { source.fetch(metadata, saved) }
                 showLyrics(metadata.id, raw, metadata.title, artist, appRtl, found)
             }
     }

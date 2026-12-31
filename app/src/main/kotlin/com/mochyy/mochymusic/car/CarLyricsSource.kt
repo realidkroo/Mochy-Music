@@ -82,9 +82,15 @@ class CarLyricsSource(
     private val database: MusicDatabase,
     private val lyricsHelper: LyricsHelper,
 ) {
+    suspend fun shouldRefresh(stored: LyricsEntity): Boolean = lyricsHelper.shouldRefreshStored(stored)
+
     suspend fun load(metadata: MediaMetadata): CarLyricLines? {
-        val raw = withContext(Dispatchers.IO) { database.lyrics(metadata.id).first()?.takeIf { it.stillStands() }?.lyrics }
-            ?: fetch(metadata) ?: return null
+        val existing = withContext(Dispatchers.IO) { database.lyrics(metadata.id).first()?.takeIf { it.stillStands() } }
+        val raw = if (existing != null && !lyricsHelper.shouldRefreshStored(existing)) {
+            existing.lyrics
+        } else {
+            fetch(metadata, existing) ?: existing?.lyrics ?: return null
+        }
         if (raw.isBlank() || raw == LyricsEntity.LYRICS_NOT_FOUND) return null
         val offset = withContext(Dispatchers.IO) { database.song(metadata.id).first()?.song?.lyricsOffset ?: 0 }
         return withContext(Dispatchers.Default) {
@@ -98,9 +104,9 @@ class CarLyricsSource(
     }
 
     // offline finds nothing because nothing was asked, so that isn't saved as "no lyrics" and the next try asks again; the floating lyrics fetch through here too
-    suspend fun fetch(metadata: MediaMetadata): String? {
-        val found = runCatching { lyricsHelper.getLyrics(metadata) }.getOrNull() ?: return null
-        if (!LyricsHelper.shouldCache(found)) return null
+    suspend fun fetch(metadata: MediaMetadata, existing: LyricsEntity? = null): String? {
+        val found = runCatching { lyricsHelper.getLyrics(metadata, forceRefresh = existing != null) }.getOrNull() ?: return null
+        if (!lyricsHelper.shouldPersistResult(metadata.id, existing, found)) return null
         database.query { upsert(LyricsEntity.fromLookup(metadata.id, found.lyrics, found.provider)) }
         return found.lyrics
     }

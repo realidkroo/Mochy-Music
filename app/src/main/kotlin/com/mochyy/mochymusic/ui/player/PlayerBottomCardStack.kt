@@ -152,8 +152,9 @@ internal fun PlayerBottomCardStack(
 
     val lyricsViewModel: LyricsScreenViewModel = hiltViewModel()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val lyricsConfigVersion by lyricsViewModel.configVersion.collectAsState()
     // the deck stays built while the player is down, but only an open player asks for a song's lyrics
-    LaunchedEffect(mediaMetadata?.id, ride.open) {
+    LaunchedEffect(mediaMetadata?.id, ride.open, lyricsConfigVersion) {
         if (ride.open) mediaMetadata?.let(lyricsViewModel::ensureLyricsLoaded)
     }
 

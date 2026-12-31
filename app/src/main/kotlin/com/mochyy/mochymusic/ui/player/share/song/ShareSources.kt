@@ -72,14 +72,21 @@ private suspend fun loadBitmap(context: Context, data: Any?, size: Int, blur: So
 internal suspend fun loadShareLyrics(session: SongShareSession, database: MusicDatabase, lyricsHelper: LyricsHelper?) {
     val id = session.song.id
     val stored = withContext(Dispatchers.IO) { database.lyrics(id).first() }?.takeIf { it.stillStands() }
-    val raw = stored?.lyrics ?: lyricsHelper?.let { helper ->
-        val fetched = runCatching { helper.getLyrics(session.song) }.getOrNull()
-        if (fetched != null && LyricsHelper.shouldCache(fetched)) {
-            withContext(Dispatchers.IO) {
-                database.query { upsert(LyricsEntity.fromLookup(id, fetched.lyrics, fetched.provider)) }
+    val needsRefresh = stored == null || (lyricsHelper != null && lyricsHelper.shouldRefreshStored(stored))
+    val raw = if (!needsRefresh) {
+        stored.lyrics
+    } else {
+        lyricsHelper?.let { helper ->
+            val fetched = runCatching { helper.getLyrics(session.song, forceRefresh = stored != null) }.getOrNull()
+            if (fetched != null && helper.shouldPersistResult(id, stored, fetched)) {
+                withContext(Dispatchers.IO) {
+                    database.query { upsert(LyricsEntity.fromLookup(id, fetched.lyrics, fetched.provider)) }
+                }
+                fetched.lyrics
+            } else {
+                stored?.lyrics
             }
-        }
-        fetched?.lyrics
+        } ?: stored?.lyrics
     }
     loadLyricsOffset(session, database)
     if (raw.isNullOrBlank() || raw == LyricsEntity.LYRICS_NOT_FOUND) {

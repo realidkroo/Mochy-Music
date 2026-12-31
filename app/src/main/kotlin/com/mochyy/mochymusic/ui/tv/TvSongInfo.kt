@@ -78,10 +78,12 @@ internal fun TvSongInfoPanel(
     val format by remember(player) { player.currentFormat }.collectAsState(initial = null)
     val lyricsEntity by player.currentLyrics.collectAsState(initial = null)
     val sources by lyricsViewModel.sources.collectAsState()
+    val providerVersion by LyricsProviderRegistry.version.collectAsState()
+    val configVersion by lyricsViewModel.configVersion.collectAsState()
     val firstFocus = remember { FocusRequester() }
     val lyricsFocus = remember { FocusRequester() }
     var aboutOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(current.id, start) {
+    LaunchedEffect(current.id, start, providerVersion, configVersion) {
         if (start == TvInfoStart.Lyrics) lyricsViewModel.checkSources(current)
     }
     LaunchedEffect(start) {
@@ -93,7 +95,7 @@ internal fun TvSongInfoPanel(
     }
     BackHandler(onBack = onDismiss)
 
-    val providerNames = remember(sources) {
+    val providerNames = remember(sources, providerVersion) {
         val rank = { state: LyricsMenuViewModel.SourceState? ->
             when (state) {
                 is LyricsMenuViewModel.SourceState.Available -> 0
