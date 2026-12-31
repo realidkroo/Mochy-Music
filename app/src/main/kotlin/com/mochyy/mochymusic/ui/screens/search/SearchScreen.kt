@@ -639,13 +639,13 @@ internal fun SearchActiveContent(
     val haptic = LocalHapticFeedback.current
     val keyboard = LocalSoftwareKeyboardController.current
     // holding a result opens the same menu as on the results page
-    val openMenu: (CatalogItem) -> Unit = { item ->
+    val openMenu: (CatalogItem, Boolean) -> Unit = { item, inLibrary ->
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         // the menu sits above the keyboard, so an open one would leave it little room
         keyboard?.hide()
         coroutineScope.launch {
-            // offline the matches come from the library, the online menus can't handle local files and playlists
-            val libraryMenu: (@Composable () -> Unit)? = if (!localOnly) null else when (item) {
+            // library matches get the library menus, the online menus can't handle local files and playlists
+            val libraryMenu: (@Composable () -> Unit)? = if (!inLibrary) null else when (item) {
                 is SongItem -> database.song(item.id).first()?.let { song ->
                     { SongMenu(originalSong = song, navController = navController, onDismiss = menuState::dismiss) }
                 }
@@ -755,7 +755,7 @@ internal fun SearchActiveContent(
                 ) { song ->
                     SuggestionResultRow(
                         item = song,
-                        onLongClick = { openMenu(song) },
+                        onLongClick = { openMenu(song, localOnly) },
                         onClick = {
                             if (localOnly) {
                                 playFromLibrary(song)
@@ -824,7 +824,11 @@ internal fun SearchActiveContent(
                     contentType = { "ytItem" },
                 ) { item ->
                     ArrivingRow("library_${item.id}", revealSeen) {
-                        SuggestionResultRow(item = item, onClick = { openFromLibrary(item) })
+                        SuggestionResultRow(
+                            item = item,
+                            onLongClick = { openMenu(item, true) },
+                            onClick = { openFromLibrary(item) },
+                        )
                     }
                 }
             }
@@ -850,7 +854,7 @@ internal fun SearchActiveContent(
                     ArrivingRow("top_match_${song.id}", revealSeen) {
                         TopMatchSongPill(
                             song = song,
-                            onLongClick = { openMenu(song) },
+                            onLongClick = { openMenu(song, localOnly) },
                             onClick = {
                                 if (localOnly) {
                                     playFromLibrary(song)
@@ -865,7 +869,7 @@ internal fun SearchActiveContent(
 
             if (artist != null) {
                 item(key = "artist_${artist.id}") {
-                    SuggestionResultRow(artist, onLongClick = { openMenu(artist) }) { navController.navigate("artist/${artist.id}") }
+                    SuggestionResultRow(artist, onLongClick = { openMenu(artist, localOnly) }) { navController.navigate("artist/${artist.id}") }
                 }
                 renderedSection = true
             }
@@ -890,7 +894,7 @@ internal fun SearchActiveContent(
                     ArrivingRow("song_rec_${song.id}", revealSeen) {
                         SuggestionResultRow(
                             item = song,
-                            onLongClick = { openMenu(song) },
+                            onLongClick = { openMenu(song, localOnly) },
                             onClick = {
                                 if (localOnly) {
                                     playFromLibrary(song)
@@ -971,7 +975,7 @@ internal fun SearchActiveContent(
                     ArrivingRow("item_${item.id}", revealSeen) {
                         SuggestionResultRow(
                             item = item,
-                            onLongClick = { openMenu(item) },
+                            onLongClick = { openMenu(item, localOnly) },
                             onClick = {
                                 if (localOnly && item is SongItem) {
                                     playFromLibrary(item)
