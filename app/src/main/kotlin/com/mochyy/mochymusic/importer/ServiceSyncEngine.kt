@@ -25,6 +25,7 @@ import com.mochyy.mochymusic.db.entities.SongEntity
 import com.mochyy.mochymusic.extensions.isInternetConnected
 import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.models.toMediaMetadata
+import com.mochyy.mochymusic.module.ServiceIntegrationModule
 import com.mochyy.mochymusic.modules.graph.AppRoutes
 import com.mochyy.mochymusic.module.IntegrationPlaylist
 import com.mochyy.mochymusic.module.IntegrationTrack
@@ -229,17 +230,39 @@ class ServiceSyncEngine @Inject constructor(
         durationMs: Long?,
         liked: Boolean,
         importedFrom: Set<String> = emptySet(),
+    ) = pushRating(title, artists, album, durationMs, importedFrom) { mod, trackId -> mod.setTrackLiked(trackId, liked) }
+
+    /** two-way write: pushes a dislike to the services in [targets]; with [replaceLike] the others lose the like instead */
+    suspend fun pushDislikeIfEnabled(song: MediaMetadata, disliked: Boolean, replaceLike: Boolean, targets: Set<String>) = pushRating(
+        title = song.title,
+        artists = song.artists.map { it.name },
+        album = song.album?.title,
+        durationMs = song.duration.takeIf { it > 0 }?.times(1000L),
+        importedFrom = database.importSourcesOf(song.id).toSet(),
+        services = if (replaceLike) SupportedServices else SupportedServices.filter { it in targets },
+    ) { mod, trackId ->
+        if (mod.serviceId in targets) mod.setTrackDisliked(trackId, disliked) else mod.setTrackLiked(trackId, false)
+    }
+
+    private fun pushRating(
+        title: String,
+        artists: List<String>,
+        album: String?,
+        durationMs: Long?,
+        importedFrom: Set<String>,
+        services: List<String> = SupportedServices,
+        write: suspend (ServiceIntegrationModule, String) -> Boolean,
     ) {
         if (!context.isInternetConnected()) return
         scope.launch {
-            SupportedServices.forEach { serviceId ->
+            services.forEach { serviceId ->
                 if (!ServiceIntegrationBackend.isSignedIn(serviceId) || !AppRoutes.syncsTo(serviceId)) return@forEach
                 if (!context.dataStore.get(keysFor(serviceId).syncLikes, true)) return@forEach
                 if (keptOut(serviceId, importedFrom)) return@forEach
                 val mod = ServiceIntegrationBackend.module(serviceId) ?: return@forEach
                 val link = runCatching { mod.matchTrackLink(title, artists, album, durationMs, null) }.getOrNull() ?: return@forEach
                 val trackId = extractIdFromShareUrl(link) ?: return@forEach
-                runCatching { mod.setTrackLiked(trackId, liked) }
+                runCatching { write(mod, trackId) }
             }
         }
     }

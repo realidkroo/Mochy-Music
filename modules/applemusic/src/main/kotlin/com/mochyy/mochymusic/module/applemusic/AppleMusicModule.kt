@@ -92,6 +92,7 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule, ModuleIdentity 
         IntegrationCapability.Radio,
         IntegrationCapability.WriteLibrary,
         IntegrationCapability.WritePlaylists,
+        IntegrationCapability.Dislikes,
     )
 
     private lateinit var host: ModuleHost
@@ -885,14 +886,19 @@ class AppleMusicModule : SourceModule, ServiceIntegrationModule, ModuleIdentity 
         return if (bestScore >= 0.72f) bestUrl else null
     }
 
-    override suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean {
+    override suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean = rate(trackId, if (liked) 1 else null)
+
+    override suspend fun setTrackDisliked(trackId: String, disliked: Boolean): Boolean = rate(trackId, if (disliked) -1 else null)
+
+    // 1 is a love, -1 a dislike, null takes either back
+    private fun rate(trackId: String, value: Int?): Boolean {
         if (userToken == null) return false
         val clean = cleanSongId(trackId, catalogOnly = true) ?: return false
         val path = "/v1/me/ratings/songs/$clean"
-        return if (liked) {
+        return if (value != null) {
             val body = buildJsonObject {
                 put("type", "ratings")
-                putJsonObject("attributes") { put("value", 1) }
+                putJsonObject("attributes") { put("value", value) }
             }.toString()
             apiMutate(path, "PUT", body).ok
         } else {

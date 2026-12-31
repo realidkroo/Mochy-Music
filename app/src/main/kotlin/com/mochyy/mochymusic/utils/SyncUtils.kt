@@ -40,6 +40,7 @@ import com.mochyy.mochymusic.importer.ServiceSyncEngine
 import com.mochyy.mochymusic.importer.SyncUndo
 import com.mochyy.mochymusic.importer.YouTubeLikesMemory
 import com.mochyy.mochymusic.importer.YouTubePlaylistMirror
+import com.mochyy.mochymusic.models.MediaMetadata
 import com.mochyy.mochymusic.models.toMediaMetadata
 import com.mochyy.mochymusic.module.catalog.AlbumItem
 import com.mochyy.mochymusic.module.catalog.ArtistItem
@@ -47,6 +48,8 @@ import com.mochyy.mochymusic.module.catalog.PlaylistItem
 import com.mochyy.mochymusic.module.catalog.SongItem
 import com.mochyy.mochymusic.module.catalog.hasYouTubeAuthCookie
 import com.mochyy.mochymusic.modules.ModuleRegistry
+import com.mochyy.mochymusic.modules.graph.AppRoutes
+import com.mochyy.mochymusic.modules.graph.SlotItems
 import com.mochyy.mochymusic.playlistcover.PlaylistCoverStore
 import com.mochyy.mochymusic.scrobble.Scrobbler
 import dagger.hilt.EntryPoint
@@ -98,6 +101,7 @@ sealed class SyncOperation {
     data object AutoSyncPlaylists : SyncOperation()
     data class SinglePlaylist(val browseId: String, val playlistId: String) : SyncOperation()
     data class LikeSong(val song: SongEntity) : SyncOperation()
+    data class DislikeSong(val song: MediaMetadata, val dislike: Boolean, val replaceLike: Boolean) : SyncOperation()
     data class History(val maxRequests: Int = 8) : SyncOperation()
     data object FlushPendingLikes : SyncOperation()
     data object FlushPendingPlaylists : SyncOperation()
@@ -236,8 +240,8 @@ class SyncUtils @Inject constructor(
     }
 
     private fun enqueue(operation: SyncOperation) {
-        // LikeSong carries distinct payloads and always runs; deduplicate identical pull/flush ops
-        if (operation !is SyncOperation.LikeSong && !queuedOps.add(operation)) return
+        // LikeSong and DislikeSong carry distinct payloads and always run; deduplicate identical pull/flush ops
+        if (operation !is SyncOperation.LikeSong && operation !is SyncOperation.DislikeSong && !queuedOps.add(operation)) return
         syncScope.launch {
             syncChannel.send(operation)
         }
@@ -265,6 +269,7 @@ class SyncUtils @Inject constructor(
             is SyncOperation.AutoSyncPlaylists -> syncMutex.withLock { executeSyncAutoSyncPlaylists() }
             is SyncOperation.SinglePlaylist -> syncMutex.withLock { executeSyncPlaylist(operation.browseId, operation.playlistId) }
             is SyncOperation.LikeSong -> executeLikeSong(operation.song)
+            is SyncOperation.DislikeSong -> executeDislikeSong(operation.song, operation.dislike, operation.replaceLike)
             is SyncOperation.History -> if (!isFresh("history")) syncMutex.withLock {
                 runCatching { pullYouTubeHistory(operation.maxRequests, manual = false) }
                     .onFailure { Timber.e(it, "Failed to sync YouTube history") }
@@ -379,6 +384,9 @@ class SyncUtils @Inject constructor(
         enqueue(SyncOperation.LikeSong(s))
         serviceSyncEngine.pushLikeBySongIdIfEnabled(s)
     }
+    // [replaceLike] takes the song's like away with the dislike, and gives it back when the dislike is undone
+    fun dislikeSong(song: MediaMetadata, dislike: Boolean, replaceLike: Boolean = false) =
+        enqueue(SyncOperation.DislikeSong(song, dislike, replaceLike))
     fun syncLikedSongs() = enqueue(SyncOperation.LikedSongs)
     fun syncLibrarySongs() = enqueue(SyncOperation.LibrarySongs)
     fun syncUploadedSongs() = enqueue(SyncOperation.UploadedSongs)
@@ -780,6 +788,33 @@ class SyncUtils @Inject constructor(
         }.onFailure { e ->
             Timber.e(e, "Failed to sync like=${s.liked} for ${s.id}; will retry on next sync")
         }
+    }
+
+    // shortcut: a dislike made offline only counts inside mochy; queue it like PendingYouTubeLikes if people miss it
+    private suspend fun executeDislikeSong(song: MediaMetadata, dislike: Boolean, replaceLike: Boolean) = withContext(Dispatchers.IO) {
+        val saved = database.song(song.id).firstOrNull()?.song
+        if (saved?.isLocal == true) return@withContext
+        if (replaceLike && saved != null && saved.liked == dislike) {
+            val changed = saved.toggleLike()
+            database.withTransaction { update(changed) }
+            executeLikeSong(changed)
+            if (!dislike) {
+                // accounts keep one rating per song, so the like coming back is what clears the dislike
+                serviceSyncEngine.pushLikeBySongIdIfEnabled(changed)
+                return@withContext
+            }
+        } else if (saved?.liked == true) {
+            // a dislike would take the like away
+            return@withContext
+        }
+        val targets = AppRoutes.dislikeTargets()
+        serviceSyncEngine.pushDislikeIfEnabled(song, dislike, replaceLike, targets)
+
+        // svc: ids are songs only a linked service has
+        if (SlotItems.Catalog !in targets || song.id.startsWith("svc:") || song.id in excludedFromYouTube()) return@withContext
+        if (!context.isInternetConnected()) return@withContext
+        withRetryResult(maxRetries = 2) { CatalogBackend.dislikeVideo(song.id, dislike) }
+            .onFailure { Timber.w(it, "Couldn't send dislike=$dislike for ${song.id}") }
     }
 
     private suspend fun executeSyncLikedSongs() = withContext(Dispatchers.IO) {

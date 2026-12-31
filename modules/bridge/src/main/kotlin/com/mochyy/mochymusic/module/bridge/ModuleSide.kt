@@ -219,6 +219,7 @@ class ModuleSide : ModuleBridge, SurfaceBridge, ListenBridge {
         "library" -> catalog().library(args.text("browseId").orEmpty(), args.int("tabIndex") ?: 0)?.let { Wire.encode(it) } ?: JsonNull
         "libraryContinuation" -> catalog().libraryContinuation(args.text("continuation").orEmpty())?.let { Wire.encode(it) } ?: JsonNull
         "likeVideo" -> JsonPrimitive(catalog().likeVideo(args.text("videoId").orEmpty(), args.bool("like")))
+        "dislikeVideo" -> JsonPrimitive(catalog().dislikeVideo(args.text("videoId").orEmpty(), args.bool("dislike")))
         "likePlaylist" -> JsonPrimitive(catalog().likePlaylist(args.text("playlistId").orEmpty(), args.bool("like")))
         "subscribeChannel" -> JsonPrimitive(catalog().subscribeChannel(args.text("channelId").orEmpty(), args.bool("subscribe")))
         "toggleSongLibrary" -> JsonPrimitive(catalog().toggleSongLibrary(args.text("songId").orEmpty(), args.bool("addToLibrary")))
@@ -287,6 +288,7 @@ class ModuleSide : ModuleBridge, SurfaceBridge, ListenBridge {
                 isrc = args.text("isrc"),
             ),
         )
+        "integrationSetTrackDisliked" -> JsonPrimitive(integration().setTrackDisliked(args.text("trackId").orEmpty(), args.bool("disliked")))
         "integrationSetTrackLiked" -> JsonPrimitive(integration().setTrackLiked(args.text("trackId").orEmpty(), args.bool("liked")))
         "integrationCreatePlaylist" -> integration().createServicePlaylist(args.text("name").orEmpty(), args.text("description"))?.let { Wire.encode(it) } ?: JsonNull
         "integrationRenamePlaylist" -> JsonPrimitive(integration().renameServicePlaylist(args.text("playlistId").orEmpty(), args.text("newName").orEmpty()))

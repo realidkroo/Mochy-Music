@@ -71,6 +71,7 @@ internal object Wire {
         val isExtendedMetadata: Boolean = false,
         val isServiceIntegration: Boolean = false,
         val libExpose: Boolean = false,
+        val takesDislikes: Boolean = false,
         val integrationCapabilities: Set<IntegrationCapability> = emptySet(),
         val category: String? = null,
         val subcategory: String? = null,
@@ -121,6 +122,7 @@ internal object Wire {
         }
         put("libExpose", module is com.mochyy.mochymusic.module.LibExpose.Provider)
         put("isCatalog", module is CatalogModule)
+        put("takesDislikes", module is CatalogModule && module.takesDislikes)
         put("isMultiLyrics", module is MultiLyricsModule)
         put("isCover", module is CoverModule)
         put("isCanvas", module is CanvasModule)
@@ -150,6 +152,7 @@ internal object Wire {
         banner = o.text("banner"),
         libExpose = o.bool("libExpose"),
         isCatalog = o.bool("isCatalog"),
+        takesDislikes = o.bool("takesDislikes"),
         isMultiLyrics = o.bool("isMultiLyrics"),
         isCover = o.bool("isCover"),
         isCanvas = o.bool("isCanvas"),

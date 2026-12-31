@@ -121,6 +121,7 @@ import com.mochyy.mochymusic.ui.player.CarouselCrossfade
 import com.mochyy.mochymusic.ui.player.ButtonFill
 import com.mochyy.mochymusic.ui.player.ButtonLit
 import com.mochyy.mochymusic.ui.player.CarouselPictures
+import com.mochyy.mochymusic.ui.player.HeartHoldMenu
 import com.mochyy.mochymusic.ui.player.LikeBurstState
 import com.mochyy.mochymusic.ui.player.LikeSlot
 import com.mochyy.mochymusic.ui.player.LocalSongCarousel
@@ -1428,17 +1429,21 @@ private fun CoverButtons(
         verticalArrangement = Arrangement.spacedBy(ButtonGap),
         modifier = modifier,
     ) {
-        PressScaleActionButton(
-            icon = if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
-            tint = Color.White,
-            containerColor = if (liked) ButtonLit else ButtonFill,
-            size = ButtonSize,
-            onClick = { likeBurst.likeFromButton(LikeSlot.PLAYER, liked, connection::toggleLike) },
-            modifier = Modifier
-                .likeButtonTarget(likeBurst, LikeSlot.PLAYER)
-                .onGloballyPositioned { if (!editing) studioAnchors?.capture(studioAnchors.sideButton, it) }
-                .then(if (studioPieces != null) Modifier.studioPiece(studioPieces, StudioPieces.SIDE) else Modifier),
-        )
+        val onLike = { likeBurst.likeFromButton(LikeSlot.PLAYER, liked, connection::toggleLike) }
+        HeartHoldMenu(liked = liked, onLike = onLike) { onHold ->
+            PressScaleActionButton(
+                icon = if (liked) R.drawable.ic_untitled_heart else R.drawable.ic_untitled_heart_unfill,
+                tint = Color.White,
+                containerColor = if (liked) ButtonLit else ButtonFill,
+                size = ButtonSize,
+                onClick = onLike,
+                onLongClick = onHold,
+                modifier = Modifier
+                    .likeButtonTarget(likeBurst, LikeSlot.PLAYER)
+                    .onGloballyPositioned { if (!editing) studioAnchors?.capture(studioAnchors.sideButton, it) }
+                    .then(if (studioPieces != null) Modifier.studioPiece(studioPieces, StudioPieces.SIDE) else Modifier),
+            )
+        }
         PressScaleActionButton(
             icon = R.drawable.expand_less,
             tint = Color.White,

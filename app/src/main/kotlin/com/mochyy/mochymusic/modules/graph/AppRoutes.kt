@@ -4,6 +4,7 @@ package com.mochyy.mochymusic.modules.graph
 
 import com.mochyy.mochymusic.backend.CatalogBackend
 import com.mochyy.mochymusic.backend.ServiceIntegrationBackend
+import com.mochyy.mochymusic.module.IntegrationCapability
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +58,15 @@ object AppRoutes {
     fun searchSources(): List<String> = sources(Slot.Search)
 
     fun queueSources(): List<String> = sources(Slot.Queue)
+
+    /** who a dislike goes to: the first source of home & algorithm and of up next, when it says it takes them. asks packs about sign in, so not on the main thread */
+    fun dislikeTargets(): Set<String> = listOf(Slot.Home, Slot.Queue).mapNotNull { sources(it).firstOrNull() }.filterTo(LinkedHashSet()) { id ->
+        when (id) {
+            SlotItems.Catalog -> CatalogBackend.takesDislikes
+            SlotItems.Local -> false
+            else -> syncsTo(id) && ServiceIntegrationBackend.module(id)?.integrationCapabilities.orEmpty().contains(IntegrationCapability.Dislikes)
+        }
+    }
 
     /** link sources in order; a service only has to be installed, since matching a song needs no account */
     fun shareSources(): List<String> {

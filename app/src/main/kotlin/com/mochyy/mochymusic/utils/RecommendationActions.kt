@@ -9,14 +9,20 @@ import com.mochyy.mochymusic.ui.component.TopToaster
 
 // the two ways to keep something out of your recommendations, each with an undo in its toast, shared by every menu and the player
 object RecommendationActions {
-    fun dontRecommend(context: Context, songId: String, thumbnail: String?) {
-        NotRecommended.add(songId)
+    // [replaceLike] also takes the song's like away, and undo gives it back
+    fun dontRecommend(context: Context, syncUtils: SyncUtils, song: MediaMetadata, replaceLike: Boolean = false) {
+        NotRecommended.add(song.id)
+        // tells the account behind home and up next too, when it takes dislikes, so its own picks learn from it
+        syncUtils.dislikeSong(song, true, replaceLike)
         TopToaster.show(
             text = context.getString(R.string.not_recommended_done),
-            thumbnail = thumbnail,
+            thumbnail = song.thumbnailUrl,
             iconRes = R.drawable.thumb_down,
             actionLabel = context.getString(R.string.undo),
-            onAction = { NotRecommended.remove(songId) },
+            onAction = {
+                NotRecommended.remove(song.id)
+                syncUtils.dislikeSong(song, false, replaceLike)
+            },
         )
     }
 

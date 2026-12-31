@@ -58,6 +58,7 @@ enum class IntegrationCapability {
     Radio,
     WriteLibrary,
     WritePlaylists,
+    Dislikes,
 }
 
 /** lightweight profile metadata for a signed-in external music service */
@@ -256,6 +257,9 @@ interface ServiceIntegrationModule : MochyModule {
 
     /** two-way write: like/unlike (or love/unlove) a track by service track id */
     suspend fun setTrackLiked(trackId: String, liked: Boolean): Boolean = false
+
+    /** two-way write: dislike a track or take the dislike back; only asked of a service that lists IntegrationCapability.Dislikes */
+    suspend fun setTrackDisliked(trackId: String, disliked: Boolean): Boolean = false
 
     /** two-way write: create a playlist in the signed-in account */
     suspend fun createServicePlaylist(name: String, description: String? = null): IntegrationPlaylist? = null
