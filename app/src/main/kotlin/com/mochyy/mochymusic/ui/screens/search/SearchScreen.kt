@@ -7,6 +7,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,8 +55,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -92,6 +95,14 @@ import com.mochyy.mochymusic.ui.component.rememberRevealSeenState
 import com.mochyy.mochymusic.ui.component.revealOnAppear
 import com.mochyy.mochymusic.ui.component.LocalMenuState
 import com.mochyy.mochymusic.ui.component.glassRoot
+import com.mochyy.mochymusic.ui.menu.AlbumMenu
+import com.mochyy.mochymusic.ui.menu.ArtistMenu
+import com.mochyy.mochymusic.ui.menu.PlaylistMenu
+import com.mochyy.mochymusic.ui.menu.SongMenu
+import com.mochyy.mochymusic.ui.menu.YouTubeAlbumMenu
+import com.mochyy.mochymusic.ui.menu.YouTubeArtistMenu
+import com.mochyy.mochymusic.ui.menu.YouTubePlaylistMenu
+import com.mochyy.mochymusic.ui.menu.YouTubeSongMenu
 import com.mochyy.mochymusic.ui.screens.library.openLibraryItem
 import com.mochyy.mochymusic.ui.screens.profiles.rememberProfilePopupAnchor
 import com.mochyy.mochymusic.utils.rememberPreference
@@ -101,6 +112,7 @@ import com.mochyy.mochymusic.viewmodels.OnlineSearchSuggestionViewModel
 import com.mochyy.mochymusic.viewmodels.SearchSuggestionViewState
 import com.mochyy.mochymusic.viewmodels.withoutLibraryRepeats
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.mochyy.mochymusic.ui.component.navigateToTab
 import com.mochyy.mochymusic.ui.component.RemoteFocus
@@ -623,6 +635,44 @@ internal fun SearchActiveContent(
     }
     val catalogAvailable by com.mochyy.mochymusic.backend.CatalogBackend.isAvailable.collectAsState()
     val localOnly = offlineMode || !catalogAvailable || com.mochyy.mochymusic.modules.graph.AppRoutes.searchSources().isEmpty()
+    val menuState = LocalMenuState.current
+    val haptic = LocalHapticFeedback.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // holding a result opens the same menu as on the results page
+    val openMenu: (CatalogItem, Boolean) -> Unit = { item, inLibrary ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        // the menu sits above the keyboard, so an open one would leave it little room
+        keyboard?.hide()
+        coroutineScope.launch {
+            // library matches get the library menus, the online menus can't handle local files and playlists
+            val libraryMenu: (@Composable () -> Unit)? = if (!inLibrary) null else when (item) {
+                is SongItem -> database.song(item.id).first()?.let { song ->
+                    { SongMenu(originalSong = song, navController = navController, onDismiss = menuState::dismiss) }
+                }
+                is AlbumItem -> database.album(item.id).first()?.let { album ->
+                    { AlbumMenu(originalAlbum = album, navController = navController, onDismiss = menuState::dismiss) }
+                }
+                is ArtistItem -> database.artist(item.id).first()?.let { found ->
+                    { ArtistMenu(originalArtist = found, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) }
+                }
+                is PlaylistItem -> database.playlist(item.id).first()?.let { playlist ->
+                    { PlaylistMenu(playlist = playlist, coroutineScope = coroutineScope, onDismiss = menuState::dismiss, navController = navController) }
+                }
+            }
+            menuState.show {
+                if (libraryMenu != null) libraryMenu() else when (item) {
+                    is SongItem -> YouTubeSongMenu(item, navController, menuState::dismiss)
+                    is AlbumItem -> YouTubeAlbumMenu(item, navController, menuState::dismiss)
+                    is ArtistItem -> YouTubeArtistMenu(item, menuState::dismiss)
+                    is PlaylistItem -> YouTubePlaylistMenu(
+                        playlist = item,
+                        coroutineScope = coroutineScope,
+                        onDismiss = menuState::dismiss,
+                    )
+                }
+            }
+        }
+    }
     val revealSeen = rememberRevealSeenState()
     val bottomInset = LocalPlayerAwareWindowInsets.current
         .asPaddingValues()
@@ -705,6 +755,7 @@ internal fun SearchActiveContent(
                 ) { song ->
                     SuggestionResultRow(
                         item = song,
+                        onLongClick = { openMenu(song, localOnly) },
                         onClick = {
                             if (localOnly) {
                                 playFromLibrary(song)
@@ -773,7 +824,11 @@ internal fun SearchActiveContent(
                     contentType = { "ytItem" },
                 ) { item ->
                     ArrivingRow("library_${item.id}", revealSeen) {
-                        SuggestionResultRow(item = item, onClick = { openFromLibrary(item) })
+                        SuggestionResultRow(
+                            item = item,
+                            onLongClick = { openMenu(item, true) },
+                            onClick = { openFromLibrary(item) },
+                        )
                     }
                 }
             }
@@ -799,6 +854,7 @@ internal fun SearchActiveContent(
                     ArrivingRow("top_match_${song.id}", revealSeen) {
                         TopMatchSongPill(
                             song = song,
+                            onLongClick = { openMenu(song, localOnly) },
                             onClick = {
                                 if (localOnly) {
                                     playFromLibrary(song)
@@ -813,7 +869,7 @@ internal fun SearchActiveContent(
 
             if (artist != null) {
                 item(key = "artist_${artist.id}") {
-                    SuggestionResultRow(artist) { navController.navigate("artist/${artist.id}") }
+                    SuggestionResultRow(artist, onLongClick = { openMenu(artist, localOnly) }) { navController.navigate("artist/${artist.id}") }
                 }
                 renderedSection = true
             }
@@ -838,6 +894,7 @@ internal fun SearchActiveContent(
                     ArrivingRow("song_rec_${song.id}", revealSeen) {
                         SuggestionResultRow(
                             item = song,
+                            onLongClick = { openMenu(song, localOnly) },
                             onClick = {
                                 if (localOnly) {
                                     playFromLibrary(song)
@@ -918,6 +975,7 @@ internal fun SearchActiveContent(
                     ArrivingRow("item_${item.id}", revealSeen) {
                         SuggestionResultRow(
                             item = item,
+                            onLongClick = { openMenu(item, localOnly) },
                             onClick = {
                                 if (localOnly && item is SongItem) {
                                     playFromLibrary(item)
@@ -987,6 +1045,7 @@ private fun RowGlyph(icon: Int, onClick: () -> Unit) {
 @Composable
 private fun TopMatchSongPill(
     song: SongItem,
+    onLongClick: () -> Unit,
     onClick: () -> Unit,
 ) {
     Row(
@@ -996,7 +1055,7 @@ private fun TopMatchSongPill(
             .clip(com.mochyy.mochymusic.ui.theme.RoundedCornerShape(18.dp))
             .background(SearchColors.Tile)
             .searchCardBorder(18.dp)
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1048,6 +1107,7 @@ private fun TopMatchSongPill(
 @Composable
 private fun SuggestionResultRow(
     item: CatalogItem,
+    onLongClick: () -> Unit,
     onClick: () -> Unit,
 ) {
     val albumLabel = stringResource(R.string.item_kind_album)
@@ -1065,7 +1125,7 @@ private fun SuggestionResultRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = SearchHorizontalPadding, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
